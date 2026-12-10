@@ -36,6 +36,7 @@ struct SettingsView: View {
                 row(.audioVideo, "Audio and video", "The Audio Lab and the setup calls use.", "waveform")
                 row(.notificationSettings, "Notifications", nil, "bell")
                 row(.privacy, "Privacy and security", "Safety numbers, recovery kit and read receipts.", "lock")
+                backupRow
                 row(.linkedDevices, "Linked devices", nil, "laptopcomputer.and.iphone")
             }
             .listRowBackground(Theme.Fill.card)
@@ -82,6 +83,20 @@ struct SettingsView: View {
         } message: {
             Text(error ?? "")
         }
+    }
+
+    /// Message backup, with its state underneath. Disabled when the server keeps no backups.
+    private var backupRow: some View {
+        let keeps = model.serverInfo.map(\.keepsMessageBackups)
+        let disabled = keeps == false && model.backupStatus?.enabled != true
+        return NavigationLink(value: AppDestination.messageBackup) {
+            SettingsRowLabel(title: BackupWording.rowTitle,
+                             subtitle: BackupWording.rowSubtitle(status: model.backupStatus, serverKeeps: keeps),
+                             systemImage: "clock.arrow.circlepath")
+                .opacity(disabled ? 0.55 : 1)
+        }
+        .disabled(disabled)
+        .task { await model.refreshBackupStatus() }
     }
 
     private func row(_ destination: AppDestination, _ title: String, _ subtitle: String?, _ icon: String) -> some View {

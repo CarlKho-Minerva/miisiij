@@ -1836,6 +1836,7 @@ dependencies = [
  "base64 0.22.1",
  "chacha20poly1305",
  "ed25519-dalek",
+ "flate2",
  "getrandom 0.2.17",
  "hex",
  "hkdf 0.12.4",

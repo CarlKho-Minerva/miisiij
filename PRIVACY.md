@@ -44,6 +44,15 @@ has, treat it as careful work that is unproven, not as a guarantee.
   deliver. It does not know a conversation's name or anything said in it.
 - Your recovery data, if you created a recovery kit. It is encrypted with a
   key that exists only in the kit you wrote down.
+- Your message backup, only if you turned it on. It is one encrypted file
+  holding your conversations' names and members, the names of the people in
+  them, and your text messages with their edits and reactions. It does not
+  hold photos or other attachment files, messages set to disappear, or
+  messages deleted for everyone. Your devices and your recovery kit can open
+  it; the server cannot. Anyone who gets your recovery kit could read it
+  too. The server knows that it exists, when it was last replaced and its
+  size, rounded up so that it says little about how much you wrote. It is
+  kept until you turn backup off or delete your account.
 - A push token for your phone, so it can be woken. The wake-up carries no
   message and no name.
 - A diagnostics report, only if you sent one. Kept 14 days. You can delete
@@ -97,9 +106,12 @@ content.
 - Turn read receipts off in Privacy and security.
 - Compare safety numbers with someone to be sure nobody is in between.
 - See and remove your linked devices.
+- Message backup is off unless you turn it on. It needs a recovery kit
+  first, so a new phone can open it. Turning it off removes the copy on the
+  server.
 - Sign out wipes a device. Delete account removes your account, devices,
-  waiting messages, recovery data and push tokens from the server. Messages
-  already delivered to other people stay on their devices.
+  waiting messages, recovery data, message backup and push tokens from the
+  server. Messages already delivered to other people stay on their devices.
 
 ## The web version
 

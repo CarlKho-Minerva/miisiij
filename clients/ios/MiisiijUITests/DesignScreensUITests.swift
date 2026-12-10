@@ -11,7 +11,9 @@ import XCTest
 ///       open:<title>       tap the conversation row whose label starts with "<title>."
 ///       tap:<label>        tap the button with that accessibility label
 ///       press:<prefix>     tap the button whose label starts with the text
-///       field:<label>=<t>  type into the text field with that label
+///       field:<label>=<t>  type into the text field with that label (or the multi-line field)
+///       switch:<label>     flip the switch with that label
+///       value:<label>      print the value of the element with that label to the log
 ///       scroll             swipe up once
 ///       dismiss            swipe down (closes a sheet)
 ///       type:<text>        type into the message field
@@ -68,9 +70,23 @@ final class DesignScreensUITests: XCTestCase {
             case "field":
                 // field:<label>=<text>: type into the text field with that label.
                 let pair = value.split(separator: "=", maxSplits: 1).map(String.init)
-                let field = app.textFields[pair[0]]
+                let single = app.textFields[pair[0]]
+                let field = single.waitForExistence(timeout: 5) ? single : app.textViews[pair[0]]
                 tap(field, timeout: 15)
                 field.typeText(pair.count > 1 ? pair[1] : "")
+            case "switch":
+                let toggle = app.switches[value].firstMatch
+                if !toggle.waitForExistence(timeout: 15) { shot("missing-element") }
+                XCTAssertTrue(toggle.exists, "missing switch \(value)")
+                // The switch sits at the trailing end of its row.
+                toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+                Thread.sleep(forTimeInterval: 0.6)
+            case "value":
+                // The element with that label that carries a value (not a title with the same words).
+                let matches = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", value))
+                XCTAssertTrue(matches.firstMatch.waitForExistence(timeout: 15), "expected \(value) on screen")
+                let values = matches.allElementsBoundByIndex.compactMap { $0.value as? String }.filter { !$0.isEmpty }
+                print("ELEMENT-VALUE \(value): \(values.first ?? "")")
             case "type":
                 let field = app.textViews["Message"].exists ? app.textViews["Message"] : app.textFields["Message"]
                 tap(field)

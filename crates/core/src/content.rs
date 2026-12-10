@@ -125,6 +125,9 @@ pub enum SyncMsg {
     /// A group invitation made on one device, so any of the account's
     /// devices can let the invited person in.
     GroupInvite { token: String, conv_id: String, expires_at: u64, uses_left: u32 },
+    /// The message-archive switch, turned on or off on one device at `at`
+    /// (unix ms). The latest change wins on every device.
+    Archive { on: bool, at: u64 },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

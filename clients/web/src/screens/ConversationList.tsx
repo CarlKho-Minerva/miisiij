@@ -60,7 +60,7 @@ export function ConversationList({ activeId, onStart }: { activeId: string | nul
     return () => clearTimeout(t);
   }, [query]);
 
-  const all = useMemo(() => order.map((id) => convs.get(id)!).filter((c) => c && !c.left), [order, convs]);
+  const all = useMemo(() => order.map((id) => convs.get(id)!).filter((c) => c && (!c.left || c.restored)), [order, convs]);
   const hasGroup = all.some((c) => c.kind === "group");
   const visible = useMemo(() => {
     let list = all;

@@ -73,8 +73,9 @@ const host = {
     xhr.responseType = "arraybuffer";
     // ENGINE_API.md "Two lanes": 15 seconds, so a dead network cannot hold
     // the engine (and this worker) for long. Blob transfers carry whole
-    // files the person chose to send or open, so they get longer.
-    xhr.timeout = url.includes("/v1/blobs") ? 300_000 : 15_000;
+    // files the person chose to send or open, and the message backup
+    // carries the whole history (up to the server's cap), so they get longer.
+    xhr.timeout = url.includes("/v1/blobs") || /\/v1\/archive(\?|$)/.test(url) ? 300_000 : 15_000;
     xhr.setRequestHeader("X-Miisiij-Protocol", "1");
     if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
     const hasBody = body && body.length > 0;

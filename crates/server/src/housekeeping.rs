@@ -1,10 +1,11 @@
 //! Periodic expiry: mailbox items and blobs after 30 days, idempotency
 //! records after 7 days, link blobs after 10 minutes, used-up and expired
 //! invitations, diagnostics after 14 days, groups nobody is in, open
-//! sign-up counter rows older than two days.
+//! sign-up counter rows older than two days. Message archives never expire;
+//! only archive files that no row points at are removed.
 
 use crate::metrics::HousekeepingReport;
-use crate::routes::{blobs, diagnostics, now_ms, now_secs, AppState};
+use crate::routes::{archive, blobs, diagnostics, now_ms, now_secs, AppState};
 use rusqlite::{params, Connection};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -89,6 +90,14 @@ pub async fn run_once(state: &AppState) -> HousekeepingReport {
         }
     };
     sweep_tmp(&data_dir).await;
+    match state.db.call(|c| archive::known(c)).await {
+        Ok(known) => {
+            let dd = data_dir.clone();
+            report.archive_orphans =
+                tokio::task::spawn_blocking(move || archive::sweep(&dd, &known, TMP_UPLOAD_TTL)).await.unwrap_or(0);
+        }
+        Err(e) => tracing::error!(error = %e, "housekeeping: could not list archives"),
+    }
     state.limiter.prune();
     report.duration = started.elapsed();
     tracing::info!(
@@ -101,6 +110,7 @@ pub async fn run_once(state: &AppState) -> HousekeepingReport {
         diagnostics = report.diagnostics,
         empty_groups = report.empty_groups,
         signup_counts = report.signup_counts,
+        archive_orphans = report.archive_orphans,
         ok = report.error.is_none(),
         "housekeeping"
     );

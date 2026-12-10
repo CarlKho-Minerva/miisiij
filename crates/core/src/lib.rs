@@ -6,6 +6,7 @@
 //! code of its own: a host gives it a `Transport` and a `Store`.
 
 mod api;
+pub mod archive;
 pub mod blob;
 pub mod content;
 mod engine;

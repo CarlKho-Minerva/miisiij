@@ -22,6 +22,8 @@ pub fn gauges(c: &Connection, now_secs: u64) -> rusqlite::Result<Gauges> {
         mailbox_items: n("SELECT COUNT(*) FROM mailbox")?,
         blobs: n("SELECT COUNT(*) FROM blobs")?,
         blob_bytes: n("SELECT COALESCE(SUM(size), 0) FROM blobs")?,
+        archives: n("SELECT COUNT(*) FROM archives")?,
+        archive_bytes: n("SELECT COALESCE(SUM(size), 0) FROM archives")?,
         diagnostics: n("SELECT COUNT(*) FROM diagnostics")?,
         key_packages: n("SELECT COUNT(*) FROM key_packages")?,
         open_invites: c.query_row(
@@ -162,6 +164,7 @@ th{{background:#f3f3ee;font-weight:600}}.bad{{color:#a4161a}}.ok{{color:#2d6a4f}
         (g.mailbox_items.to_string(), "mailbox depth (items)"),
         (bytes(g.blob_bytes), "stored blobs"),
         (g.blobs.to_string(), "blob count"),
+        (format!("{} ({})", g.archives, bytes(g.archive_bytes)), "message archives"),
         (g.key_packages.to_string(), "key packages"),
         (g.open_invites.to_string(), "open invitations"),
         (

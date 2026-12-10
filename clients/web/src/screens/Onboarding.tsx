@@ -2,7 +2,7 @@
 // an invitation (link or typed code), linking to a device you already use,
 // or a recovery kit.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import type { InviteInfo } from "../core/types";
+import type { ArchiveRestoreResult, InviteInfo } from "../core/types";
 import { defaultDeviceName, engine, errorWords } from "../app/services";
 import { enterApp } from "../app/Root";
 import { notify } from "../state/store";
@@ -13,6 +13,7 @@ import { APP_STORE_URL, isAppleMobile, parseFragment, parseInvite } from "../lib
 import { joinFromInvite } from "../app/join";
 import { doorFrom, isSignupRefusal, suggestFamilyName, welcomeCopy, type Door } from "../lib/welcome";
 import { FamilyCodeView, createFamilyGroup } from "./Family";
+import { restoreWords } from "../lib/backup";
 
 type Step =
   | { s: "start" }
@@ -601,22 +602,24 @@ function Restore({ server, back, serverLine }: { server: string; back: () => voi
   const [revoke, setRevoke] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [restored, setRestored] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError("");
     try {
       await engine().call("recovery.restore", { server, kit: kit.trim(), device_name: defaultDeviceName(), revoke_others: revoke });
-      await enterApp(true);
-      navigate("/", true);
+      // The account is back; earlier messages come next, from the backup.
+      setRestored(true);
     } catch (err) {
       const code = (err as { code?: string }).code;
       setError(code === "crypto" || code === "bad_input" || code === "not_found" ? "That recovery kit didn't work. Check every word and try again." : errorWords(err));
       setBusy(false);
     }
   };
+  if (restored) return <RestoreMessages />;
   return (
-    <Screen title="Use your recovery kit" lead="Type or paste the recovery kit you saved. Your conversations come back as the people in them open their apps. Earlier messages do not come back." back={busy ? undefined : back}>
+    <Screen title="Use your recovery kit" lead="Type or paste the recovery kit you saved. Your conversations come back as the people in them open their apps. Earlier messages come back too if you had message backup on." back={busy ? undefined : back}>
       <form className="stack" onSubmit={submit}>
         <div className="field">
           <label htmlFor="kit">Recovery kit</label>
@@ -634,6 +637,65 @@ function Restore({ server, back, serverLine }: { server: string; back: () => voi
         </button>
       </form>
       {serverLine}
+    </Screen>
+  );
+}
+
+/** After the kit: fetch the message backup once and say what came back
+ *  (docs/ENGINE_API.md, "Message archive", step 3). The worker follows the
+ *  pending rule on the answer by itself. */
+function RestoreMessages() {
+  const [result, setResult] = useState<ArchiveRestoreResult | null>(null);
+  const [error, setError] = useState("");
+  const [tries, setTries] = useState(0);
+  const [opening, setOpening] = useState(false);
+  useEffect(() => {
+    let live = true;
+    engine()
+      .call<ArchiveRestoreResult>("archive.restore")
+      .then((r) => live && setResult(r))
+      .catch((e) => live && setError(errorWords(e)));
+    return () => {
+      live = false;
+    };
+  }, [tries]);
+  const open = async () => {
+    setOpening(true);
+    await enterApp(true);
+    navigate("/", true);
+  };
+  if (error) {
+    return (
+      <Screen title="Your messages could not come back yet" lead="Your account is back.">
+        <p className="error-text" role="alert">
+          {error}
+        </p>
+        <div className="stack">
+          <button className="btn primary block" onClick={() => (setError(""), setTries((t) => t + 1))}>
+            Try again
+          </button>
+          <button className="btn block" disabled={opening} onClick={() => void open()}>
+            Continue without them
+          </button>
+        </div>
+      </Screen>
+    );
+  }
+  if (!result) {
+    return (
+      <Screen title="Getting your messages back" lead="Your account is back. Miisiij is looking for a backup of your messages.">
+        <p className="secondary" role="status" style={{ textAlign: "center" }}>
+          One moment.
+        </p>
+      </Screen>
+    );
+  }
+  const words = restoreWords(result);
+  return (
+    <Screen title={words.title} lead={words.lead}>
+      <button className="btn primary block" disabled={opening} onClick={() => void open()}>
+        Open Miisiij
+      </button>
     </Screen>
   );
 }

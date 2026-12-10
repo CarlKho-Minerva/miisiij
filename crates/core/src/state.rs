@@ -33,6 +33,10 @@ pub(crate) enum Todo {
     Reconcile(String),
     FetchUser(String),
     ImportHistory(Attachment),
+    /// Remove the message archive from the server: all of it (`None`, the
+    /// switch was turned off here), or only this device's own upload if it
+    /// is still the current one (`Some(version)`).
+    ArchiveDelete(Option<String>),
 }
 
 const MAX_TEXT: usize = 64 * 1024;
@@ -73,6 +77,7 @@ pub(crate) struct Inner {
     /// the next flush fetches the mailbox before anything else.
     pub need_pull: bool,
     todo_saved: u64,
+    pub archive: ArchiveSettings,
 }
 
 fn key(prefix: u8, rest: &str) -> Vec<u8> {
@@ -114,6 +119,7 @@ impl Inner {
             undecryptable: 0,
             need_pull: false,
             todo_saved: fnv64(b"[]"),
+            archive: ArchiveSettings::default(),
         };
         let bad = |what: &str| Error::Storage(format!("stored {what} could not be read"));
         {
@@ -161,6 +167,7 @@ impl Inner {
                         let g: GroupInvite = serde_json::from_slice(&v).map_err(|_| bad("invitation"))?;
                         inner.group_invites.insert(g.token.clone(), g);
                     }
+                    b'B' => inner.archive = serde_json::from_slice(&v).map_err(|_| bad("backup settings"))?,
                     b'T' => {
                         inner.todo = serde_json::from_slice(&v).map_err(|_| bad("pending work"))?;
                         inner.todo_saved = fnv64(&v);
@@ -255,6 +262,11 @@ impl Inner {
         if let Some(a) = self.account.clone() {
             self.put(vec![b'A'], &a);
         }
+    }
+
+    pub fn save_archive(&mut self) {
+        let a = self.archive.clone();
+        self.put(vec![b'B'], &a);
     }
 
     pub fn save_conv(&mut self, id: &str) {
@@ -488,6 +500,7 @@ impl Inner {
             members,
             rekeyed_at: now,
             leave_req: None,
+            restored: false,
         };
         self.convs.insert(gid.to_string(), conv);
         self.save_conv(gid);
@@ -699,6 +712,7 @@ impl Inner {
         match self.convs.get_mut(&gid) {
             Some(c) => {
                 c.left = false;
+                c.restored = false;
                 c.blocked = None;
                 c.members = members;
             }
@@ -720,6 +734,7 @@ impl Inner {
                         members,
                         rekeyed_at: env.ts,
                         leave_req: None,
+                        restored: false,
                     },
                 );
             }
@@ -1262,6 +1277,7 @@ impl Inner {
                 }
             }
             SyncMsg::Snapshot { json } => self.apply_snapshot(&json),
+            SyncMsg::Archive { on, at } => self.apply_archive_switch(on, at),
             SyncMsg::History { blob } => {
                 if !self.todo.contains(&Todo::ImportHistory(blob.clone())) {
                     self.todo.push(Todo::ImportHistory(blob));
@@ -1336,7 +1352,8 @@ impl Inner {
         let convs: Vec<_> = self.convs.values().filter(|c| !c.left).collect();
         let contacts: Vec<_> = self.contacts.values().collect();
         let names = self.account.as_ref().map(|a| a.device_names.clone()).unwrap_or_default();
-        serde_json::json!({ "convs": convs, "contacts": contacts, "pins": self.pins, "device_names": names }).to_string()
+        let archive = serde_json::json!({ "on": self.archive.enabled, "at": self.archive.changed_at });
+        serde_json::json!({ "convs": convs, "contacts": contacts, "pins": self.pins, "device_names": names, "archive": archive }).to_string()
     }
 
     fn apply_snapshot(&mut self, json: &str) {
@@ -1350,8 +1367,18 @@ impl Inner {
             pins: HashMap<String, String>,
             #[serde(default)]
             device_names: BTreeMap<String, String>,
+            #[serde(default)]
+            archive: Option<SnapArchive>,
+        }
+        #[derive(serde::Deserialize)]
+        struct SnapArchive {
+            on: bool,
+            at: u64,
         }
         let Ok(snap) = serde_json::from_str::<Snap>(json) else { return };
+        if let Some(a) = &snap.archive {
+            self.apply_archive_switch(a.on, a.at);
+        }
         for sc in snap.convs {
             // Only decorate conversations this device has really joined.
             if let Some(c) = self.convs.get_mut(&sc.id) {
@@ -1448,5 +1475,192 @@ impl Inner {
                 self.events.push(Event::CallUpdated { call });
             }
         }
+    }
+}
+
+// ---- message archive -----------------------------------------------------
+
+/// What `archive.restore` did.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct ArchiveImport {
+    pub conversations: u64,
+    pub messages: u64,
+    pub already_present: u64,
+}
+
+impl Inner {
+    /// Turns the archive switch on or off on this device at `at` and tells
+    /// the account's other devices. Turning it off queues the removal of the
+    /// server copy, which `run_todo` carries out.
+    pub fn set_archive_switch(&mut self, on: bool, at: u64) -> Result<()> {
+        let at = at.max(self.archive.changed_at + 1);
+        self.archive.enabled = on;
+        self.archive.changed_at = at;
+        if on {
+            self.archive.last_error = None;
+            self.todo.retain(|t| *t != Todo::ArchiveDelete(None));
+        } else if !self.todo.contains(&Todo::ArchiveDelete(None)) {
+            self.todo.push(Todo::ArchiveDelete(None));
+        }
+        self.save_archive();
+        let own = self.me()?.own_group.clone();
+        if self.convs.contains_key(&own) {
+            let content = self.content(Body::Sync(SyncMsg::Archive { on, at }))?;
+            self.enqueue(&own, content, Notify::None, None)?;
+        }
+        Ok(())
+    }
+
+    /// Another device changed the switch. The later change wins. When it
+    /// was turned off there, an upload this device made is taken back too,
+    /// in case it landed after that device removed the copy.
+    fn apply_archive_switch(&mut self, on: bool, at: u64) {
+        if at <= self.archive.changed_at {
+            return;
+        }
+        self.archive.enabled = on;
+        self.archive.changed_at = at;
+        if on {
+            self.archive.last_error = None;
+            self.todo.retain(|t| *t != Todo::ArchiveDelete(None));
+        } else if let Some(v) = self.archive.version.clone() {
+            let t = Todo::ArchiveDelete(Some(v));
+            if !self.todo.contains(&t) {
+                self.todo.push(t);
+            }
+        }
+        self.save_archive();
+    }
+
+    /// Everything that goes into an archive, copied out so that
+    /// serialising, compressing and encrypting happen without the lock.
+    pub fn archive_doc(&self) -> Result<crate::archive::ArchiveDoc> {
+        use crate::archive::{keep, ArchiveContact, ArchiveConv, ArchiveDoc, FORMAT_MAJOR};
+        let me = self.me()?;
+        let convs: Vec<ArchiveConv> = self
+            .convs
+            .values()
+            .filter(|c| c.kind != ConvKind::Own && c.id != me.own_group)
+            .map(|c| ArchiveConv { id: c.id.clone(), kind: c.kind, title: c.title.clone(), members: c.members.clone(), created_at: c.created_at, last_ts: c.last_ts, left: c.left && !c.restored })
+            .collect();
+        let mut messages: Vec<Message> = Vec::new();
+        for c in &convs {
+            if let Some(list) = self.msgs.get(&c.id) {
+                messages.extend(list.iter().filter(|m| keep(m)).cloned());
+            }
+        }
+        let mut contacts: Vec<ArchiveContact> = self
+            .contacts
+            .values()
+            .map(|c| ArchiveContact { user_id: c.user_id.clone(), username: c.username.clone(), display_name: c.display_name.clone() })
+            .collect();
+        contacts.sort_by(|a, b| a.user_id.cmp(&b.user_id));
+        Ok(ArchiveDoc { v: FORMAT_MAJOR, user_id: me.user_id.clone(), convs, contacts, messages })
+    }
+
+    /// Merges an opened archive into this device. Messages are matched by
+    /// id, so nothing is duplicated; each one goes where its time puts it,
+    /// so what is already here keeps its order. A conversation this device
+    /// is not in yet comes back read-only (`left` and `restored`) until the
+    /// people in it let this device back in.
+    pub fn import_archive(&mut self, doc: crate::archive::ArchiveDoc) -> Result<ArchiveImport> {
+        let me = self.me()?.user_id.clone();
+        let own = self.me()?.own_group.clone();
+        let now = self.now();
+        let mut out = ArchiveImport::default();
+        let mut known: BTreeSet<String> = BTreeSet::new();
+        for c in doc.convs {
+            if c.kind == ConvKind::Own || c.id == own || c.id.is_empty() {
+                continue;
+            }
+            known.insert(c.id.clone());
+            match self.convs.get_mut(&c.id) {
+                Some(existing) => {
+                    if existing.kind == ConvKind::Own {
+                        known.remove(&c.id);
+                        continue;
+                    }
+                    if existing.title.is_none() && c.title.is_some() {
+                        existing.title = c.title;
+                        self.save_conv(&c.id);
+                    }
+                }
+                None => {
+                    self.convs.insert(
+                        c.id.clone(),
+                        Conversation {
+                            id: c.id.clone(),
+                            kind: c.kind,
+                            title: c.title,
+                            created_at: c.created_at,
+                            last_ts: c.last_ts,
+                            unread: 0,
+                            muted: false,
+                            disappear_secs: 0,
+                            left: true,
+                            read_up_to_ts: c.last_ts,
+                            blocked: None,
+                            members: c.members,
+                            rekeyed_at: now,
+                            leave_req: None,
+                            restored: !c.left,
+                        },
+                    );
+                    self.save_conv(&c.id);
+                    out.conversations += 1;
+                }
+            }
+        }
+        for c in doc.contacts {
+            if c.user_id == me || c.user_id.is_empty() {
+                continue;
+            }
+            let new = !self.contacts.contains_key(&c.user_id);
+            let entry = self.contacts.entry(c.user_id.clone()).or_insert_with(|| Contact {
+                user_id: c.user_id.clone(),
+                username: String::new(),
+                display_name: String::new(),
+                aik_pub: Vec::new(),
+                verified: false,
+                first_seen: now,
+                blocked: false,
+            });
+            if entry.username.is_empty() {
+                entry.username = c.username;
+            }
+            if entry.display_name.is_empty() {
+                entry.display_name = c.display_name;
+            }
+            self.save_contact(&c.user_id);
+            // The identity key comes from the server, checked as usual.
+            if new && !self.todo.contains(&Todo::FetchUser(c.user_id.clone())) {
+                self.todo.push(Todo::FetchUser(c.user_id.clone()));
+            }
+        }
+        let mut touched: BTreeSet<String> = BTreeSet::new();
+        for mut m in doc.messages {
+            if !crate::archive::keep(&m) || !known.contains(&m.conv_id) {
+                continue;
+            }
+            if self.find_msg(&m.conv_id, &m.id).is_some() {
+                out.already_present += 1;
+                continue;
+            }
+            m.read = true;
+            touched.insert(m.conv_id.clone());
+            self.insert_msg(m);
+            out.messages += 1;
+        }
+        for conv in known {
+            if touched.contains(&conv) {
+                let last = self.msgs.get(&conv).and_then(|l| l.last()).map(|m| m.ts).unwrap_or(0);
+                if let Some(c) = self.convs.get_mut(&conv) {
+                    c.last_ts = c.last_ts.max(last);
+                }
+                self.save_conv(&conv);
+            }
+            self.events.push(Event::ConvUpdated { conv_id: conv });
+        }
+        Ok(out)
     }
 }

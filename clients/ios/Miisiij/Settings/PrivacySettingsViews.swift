@@ -431,7 +431,7 @@ struct RecoveryKitView: View {
                     Text("Recovery kit")
                         .miiType(.screenTitle)
                         .foregroundStyle(Theme.Ink.primary)
-                    Text("If you lose every device that has Miisiij, a recovery kit lets you become you again on a new iPhone. Your contacts keep their conversations with you. Messages from before do not come back.")
+                    Text("If you lose every device that has Miisiij, a recovery kit lets you become you again on a new iPhone. Your contacts keep their conversations with you. Messages from before come back only if message backup was on.")
                         .font(Theme.Font.body)
                         .foregroundStyle(Theme.Ink.primary)
                         .fixedSize(horizontal: false, vertical: true)

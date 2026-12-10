@@ -19,6 +19,7 @@ enum AppDestination: Hashable {
     case serverVisibility
     case safetyNumber(userID: String)
     case recoveryKit
+    case messageBackup
     case blockedPeople
     case linkedDevices
     case diagnostics
@@ -71,6 +72,7 @@ final class AppRouter {
         case .serverVisibility: ServerVisibilityView()
         case .safetyNumber(let userID): SafetyNumberView(userID: userID)
         case .recoveryKit: RecoveryKitView()
+        case .messageBackup: MessageBackupView()
         case .blockedPeople: BlockedPeopleView()
         case .linkedDevices: LinkedDevicesView()
         case .diagnostics: DiagnosticsListView()

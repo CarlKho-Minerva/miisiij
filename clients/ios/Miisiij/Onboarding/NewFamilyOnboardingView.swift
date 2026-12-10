@@ -2,8 +2,11 @@ import SwiftUI
 import UIKit
 
 /// Starting without an invitation (open sign-up): a username, a name, the account, then the family
-/// group and its code. Shown only when the default server said `open_signup: true`.
+/// group and its code. Shown only when the server said `open_signup: true`: the default server from
+/// the first screen, or a server the person runs and typed in.
 struct NewFamilyOnboardingView: View {
+    /// The server the account is made on.
+    var server: String = DefaultServer.server
     /// Goes back to the first screen's invitation path, for when the server turns the person away.
     let useInvitation: () -> Void
 
@@ -88,6 +91,9 @@ struct NewFamilyOnboardingView: View {
                 .miiType(.screenTitle)
                 .foregroundStyle(Theme.Ink.primary)
             Explainer("People find you by this name. Use lowercase letters, numbers, dots or underscores.")
+            if server != DefaultServer.server {
+                Explainer("Your account will be on \(URL(string: server)?.host ?? server).")
+            }
             field("Username", text: $username, content: .username)
             continueButton("Continue") {
                 error = nil
@@ -176,7 +182,7 @@ struct NewFamilyOnboardingView: View {
     private func register() async {
         guard let host = model.host else { error = "Miisiij is still starting. Try again in a moment."; return }
         let server: String
-        switch ServerAddress.normalize(DefaultServer.server, allowInsecure: ServerAddress.allowsInsecure) {
+        switch ServerAddress.normalize(self.server, allowInsecure: ServerAddress.allowsInsecure) {
         case .failure(let failure): error = failure.sentence; return
         case .success(let value): server = value
         }

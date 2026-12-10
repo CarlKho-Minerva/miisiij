@@ -74,6 +74,11 @@ pub struct Conversation {
     /// server. Kept so that trying again repeats the identical request.
     #[serde(default)]
     pub leave_req: Option<SavedSend>,
+    /// Brought back from the message archive and waiting for the people in
+    /// it to let this device back in. `left` is true meanwhile; the welcome
+    /// clears both.
+    #[serde(default)]
+    pub restored: bool,
 }
 
 /// A request kept so it can be repeated unchanged.
@@ -244,6 +249,34 @@ pub struct LinkBundle {
     pub username: String,
     pub display_name: String,
     pub own_group: String,
+}
+
+/// This device's message-archive switch and what it last did. Stored on
+/// the device only; the switch itself is synced to the account's other
+/// devices through their own conversation (last change wins).
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+pub struct ArchiveSettings {
+    #[serde(default)]
+    pub enabled: bool,
+    /// When the switch last changed (unix ms), here or on another device.
+    #[serde(default)]
+    pub changed_at: u64,
+    /// When the server copy was last confirmed up to date (unix ms).
+    #[serde(default)]
+    pub last_success: Option<u64>,
+    #[serde(default)]
+    pub last_attempt: Option<u64>,
+    /// Bytes of this device's last upload, as stored.
+    #[serde(default)]
+    pub size: u64,
+    #[serde(default)]
+    pub last_error: Option<String>,
+    /// SHA-256 (hex) of the content of this device's last upload.
+    #[serde(default)]
+    pub digest: Option<String>,
+    /// The server's tag for this device's last upload.
+    #[serde(default)]
+    pub version: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]

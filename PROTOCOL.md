@@ -82,7 +82,7 @@ Public (no token):
 | Method and path | Body -> response | Notes |
 |---|---|---|
 | `GET /healthz` | -> `ok` | |
-| `GET /v1/info` | -> `ServerInfo` | `open_signup` is true only while the owner has turned open sign-up on and the account cap is not reached |
+| `GET /v1/info` | -> `ServerInfo` | `open_signup` is true only while the owner has turned open sign-up on and the account cap is not reached. `max_archive_bytes` is the largest message archive the server keeps for one account; 0, or an older server that leaves it out, means it keeps none |
 | `GET /v1/invites/{code}` | -> `InviteInfo` | Does not consume the code |
 | `POST /v1/register` | `RegisterReq` -> `RegisterResp` | Consumes one use of the invitation. Server checks the username, that `cert.user_id` is derived from `cert.aik_pub`, and the AIK signature. An empty `invite` asks for open sign-up; see "Starting without an invitation" |
 | `POST /v1/devices` | `AddDeviceReq` -> `RegisterResp` | Adds a device to an existing account. Authenticated by the certificate: valid AIK signature for a known user, `created_at` within 10 minutes, `device_id` never seen before. Sends `Notice::DevicesChanged` to the account's other devices and to every device that shares a group with it |
@@ -104,6 +104,10 @@ Authenticated:
 | `POST /v1/keypackages/claim` | `ClaimKeyPackagesReq` -> `ClaimKeyPackagesResp` | One package per requested device. One-time packages are deleted when claimed; the last-resort package is returned (and kept) when none are left. A device with no package at all is simply absent from the response |
 | `PUT /v1/link/{link_id}` | `LinkBlob` | `link_id` is 32 hex chars chosen by the new device |
 | `PUT /v1/backup` | raw bytes (max 1 MiB) | Replaces the caller's recovery blob |
+| `PUT /v1/archive` | raw bytes (at most `max_archive_bytes`) -> `ArchivePutResp` | Replaces the caller's account archive (see "Message archive"). 413 `too_large` past the cap, 403 `forbidden` when the server keeps no archives, 400 for an empty body. The answer's `version` is a new random tag for each upload |
+| `GET /v1/archive` | -> raw bytes | The caller's account archive, or 404 `not_found`. Answered only for a current device of that account: there is no path that names another account, and a revoked device's token is refused with 401 like everywhere else |
+| `GET /v1/archive/info` | -> `ArchiveInfo` | Whether an archive is stored for the caller's account, with its `version`, `size` and `updated_at`, and whether a recovery blob is stored (`recovery`) |
+| `DELETE /v1/archive?version=` | | Removes the caller's account archive. With `version`, only if that is still the current one, so a device can take back its own upload without removing a newer one. Always 204 |
 | `POST /v1/groups` | `CreateGroupReq` | Registers a group at epoch 0 whose only member is the calling device. Idempotent for the same creator |
 | `POST /v1/send` | `SendReq` -> `SendResp` | See "Delivery" |
 | `GET /v1/mailbox?after=&limit=` | -> `MailboxResp` | Items with `seq > after`, ascending, at most `limit` (default 200, max 500) |
@@ -113,7 +117,7 @@ Authenticated:
 | `GET /v1/blobs/{blob_id}` | -> raw bytes | Any registered device may fetch; the id is 128 random bits and the content is useless without the key |
 | `POST /v1/calls/join` | `CallJoinReq` -> `CallJoinResp` | Caller must be a member of `group_id`. Mints a LiveKit token for room `SHA-256(group_id || "/" || call_id)` (hex, first 32 chars), identity `{user_id}:{device_id}` |
 | `PUT /v1/push` | `PushRegisterReq` | |
-| `DELETE /v1/account` | | Deletes the account, every device, mailbox, key package, backup and push token. Its attachments stay readable for the people they were sent to until they expire, no longer counted against anyone |
+| `DELETE /v1/account` | | Deletes the account, every device, mailbox, key package, backup, message archive and push token. Its attachments stay readable for the people they were sent to until they expire, no longer counted against anyone |
 
 ### Starting without an invitation
 
@@ -197,7 +201,9 @@ Usernames, display names, public identity keys and device certificates; which
 devices are in which group (not what the group is called or what is said in
 it); for every message its sender device, group, size and time; blob sizes,
 upload times and which account uploaded each blob, until it expires; push
-tokens; IP addresses at the reverse proxy. While open sign-up is on, it
+tokens; IP addresses at the reverse proxy; for an account that turned the
+message archive on, that an archive exists, when it was last replaced and
+its padded size. While open sign-up is on, it
 keeps for two days a keyed hash of each address that made an account
 without an invitation, and how many. It does not
 know message content, attachment content or names, reactions, read state,
@@ -227,6 +233,63 @@ key that the caller generates and sends inside the MLS-encrypted ring
 message, so the SFU forwards ciphertext it cannot decrypt. The key is rotated
 through the same MLS group when the call's membership changes. The server
 only mints room tokens.
+
+## Message archive
+
+A person may turn on a backup of their message history. It is off unless
+they turn it on. One device builds a snapshot, encrypts it, and stores it
+with `PUT /v1/archive`; a later upload replaces the earlier one, from any of
+the account's devices (the last one wins). A device restored with the
+recovery kit fetches it with `GET /v1/archive` and merges it in.
+
+**Key.** HKDF-SHA-256 of the account identity key's 32-byte secret, with no
+salt and the info string `miisiij/archive-key/v1`. Every device of the
+account holds that secret, and a device restored with the recovery kit gets
+it from the recovery blob, so all of them derive the same key. The key never
+leaves the device. Making a new recovery kit does not change it.
+
+**Layout.** The plaintext is a 28-byte header, the body, then zero bytes:
+
+| Bytes | Field |
+|---|---|
+| 8 | `MSJARCHV` |
+| 1 | major version, currently 1. A reader refuses any other |
+| 1 | minor version, currently 0. A reader accepts a higher one |
+| 1 | compression: 1 is raw DEFLATE (RFC 1951), 0 is none |
+| 1 | 0 |
+| 8 | when the snapshot was made, unix milliseconds, big-endian |
+| 8 | body length in bytes, big-endian |
+
+The body is JSON: `{"v": 1, "user_id", "convs": [...], "contacts": [...],
+"messages": [...]}`. Conversations carry their id, kind, title, member user
+ids, creation and last times, and whether the person had left. Contacts
+carry user id, username and display name as known on the device. Messages
+are text messages in the engine's own form: id, conversation, sender,
+times, text with edits applied, reactions, delivery and read receipts,
+attachment descriptors and thumbnails. A snapshot never holds MLS group
+state, private keys, device tokens, attachment contents, messages set to
+disappear, messages deleted for everyone, or messages not yet sent.
+
+**Padding and encryption.** The plaintext is padded with zeros to the next
+power of two of at least 64 KiB, and at most the largest size that still
+fits `max_archive_bytes` once sealed. It is sealed like an attachment:
+XChaCha20-Poly1305 in the STREAM construction with 64 KiB segments and a
+fresh random 19-byte nonce prefix for every snapshot. A reader decrypts the
+whole file, then checks the header, the body length and that the padding is
+all zero. Any failure, including truncation, discards everything and
+imports nothing.
+
+**The switch.** Whether backups are on is synced between the account's own
+devices as account content in their own conversation (`{"t": "sync", "s":
+"archive", "on", "at"}`, where `at` is unix milliseconds): the latest change
+wins. A newly linked device gets it with the rest of the account's settings. Turning it off on one
+device removes the server copy. A device that learns the switch went off
+also takes back its own last upload with `DELETE /v1/archive?version=`,
+in case that upload landed after the removal.
+
+**Attachments are not in the archive.** A descriptor holds an attachment's
+key, but the encrypted file stays on the server for only 30 days, so a
+photo or voice message older than that cannot be opened after a restore.
 
 ## Device linking
 

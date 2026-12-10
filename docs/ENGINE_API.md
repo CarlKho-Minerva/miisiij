@@ -29,7 +29,8 @@ is safe to call from both at once):
 - **Instant methods** only touch local state and return in about a
   millisecond: every read (`account.get`, `conv.list`, `conv.get`,
   `conv.devices`, `msg.list`, `msg.get`, `msg.search`, `contacts.*`,
-  `security.safety_number`, `call.get`, `call.list`, `diag.info`, `sync.ws`),
+  `security.safety_number`, `call.get`, `call.list`, `diag.info`, `sync.ws`,
+  `archive.status`, `archive.due`),
   `sync.push`, and the writes that queue work: `msg.send`, `msg.edit`,
   `msg.delete`, `msg.react`, `conv.mark_read`, `conv.set_muted`,
   `conv.set_disappearing`, `conv.rename`, `security.set_verified`,
@@ -39,7 +40,8 @@ is safe to call from both at once):
 - **Network methods** talk to the server and can take as long as the network
   takes: everything else, including `sync.flush`, `sync.run`, `sync.tick`,
   `conv.create_*`, `conv.add_members`, `call.*`, `link.start`, `link.poll`,
-  `link.approve`, `users.lookup`, `devices.list`.
+  `link.approve`, `users.lookup`, `devices.list`, `archive.set_enabled`,
+  `archive.backup_now`, `archive.restore`.
 
 **The rule:** whenever any answer has `pending: true`, call `sync.flush` on
 the network lane, once, coalescing requests that pile up while one is
@@ -78,11 +80,17 @@ through wasm-bindgen (`crates/wasm`, class `MiisiijEngine`, constructor
 | `signup_full` | Registering without an invitation, and the server has reached its account cap | Show the message: "This server is full and is not taking new families. Ask someone who uses it for an invitation." |
 | `signup_limited` | Registering without an invitation, and this network made too many accounts today | Show the message: "Too many new accounts were made from this network today. Try again tomorrow, or ask someone who uses this server for an invitation." Do not retry by itself |
 | `account_storage_full` | Uploading an attachment, and this account's own allowance on the server is used up | Show the message: "Your attachment storage on this server is full. Attachments are removed 30 days after they are sent, which makes room again." |
+| `archive_needs_kit` | `archive.set_enabled {on: true}` before the account has a recovery kit | Show the message: "Make a recovery kit first, so a new phone can open your backup." Offer the recovery kit screen |
+| `archive_off` | `archive.backup_now` while backups are off on this device | Show the message: "Backups are turned off on this device." |
+| `archive_unavailable` | This server keeps no message backups (an older server, or its owner turned them off) | Show the message: "This server does not keep message backups. Ask the person who runs it to turn them on." |
+| `archive_too_large` | The message history is larger than this server's cap even after compression | Show the message, which names the cap, for example: "Your messages are too large to back up on this server, which keeps backups of up to 67.1 MB. Ask the person who runs it to raise the limit." |
+| `archive_newer` | `archive.restore` found a backup made by a newer version of the app | Show the message: "This backup was made by a newer version of Miisiij. Update the app, then restore again." |
 | `epoch_conflict`, `not_member`, `not_found`, `invite_invalid`, `username_taken`, `rate_limited`, `too_large`, `storage_full`, ... | The server's own error codes, passed through | Show the message |
 
-For the four codes above the engine's `message` is exactly the sentence
-shown, written by the engine itself, so a host can show it as it is. For
-every other code `message` is unchanged.
+For the four sign-up and storage codes and the five `archive_*` codes above,
+the engine's `message` is exactly the sentence shown, written by the engine
+itself, so a host can show it as it is. For every other code `message` is
+unchanged.
 
 ## The host's loop
 
@@ -156,7 +164,7 @@ screen, then draw `url` as a QR code and offer the share sheet.
 | `devices.rename` | `name` | `null` |
 | `devices.revoke` | `device_id` | `null`. Removes another device everywhere and rotates keys |
 | `recovery.create` | | `{kit}`. Show once; the person must save it. It replaces any earlier kit |
-| `recovery.restore` | `server, kit, device_name, revoke_others?` | `null`. On a fresh device. Restores the identity; conversations return as contacts' apps come online; earlier messages do not |
+| `recovery.restore` | `server, kit, device_name, revoke_others?` | `null`. On a fresh device. Restores the identity; conversations return as contacts' apps come online. Earlier messages come back only if the person had message backups on: call `archive.restore` next |
 
 ### People
 
@@ -179,11 +187,22 @@ A conversation view:
  "peer": "u...", "peer_verified": false,
  "members": [{"user_id": "u...", "name": "Mira", "me": false}],
  "last": <message view or null>, "last_ts": 1765300000000, "unread": 2,
- "muted": false, "disappear_secs": 0, "left": false, "blocked": null}
+ "muted": false, "disappear_secs": 0, "left": false, "blocked": null,
+ "restored": false}
 ```
 
 `blocked` is a sentence when the conversation is frozen because a device in
 it could not be verified. Show it; sending is refused.
+
+`restored` is true for a conversation that came back from the message
+archive and that the people in it have not let this device back into yet.
+`left` is true as well, so sending is refused. Show its history with a line
+such as "You'll be back in this conversation when someone in it opens
+Miisiij." Both turn false when they let the device in. The other people's
+apps let a device back in only when the person has no working device left
+in the conversation, so a person who lost every device should choose to
+sign out the others when recovering; a lost device that still counts as
+live keeps the new one out.
 
 | Method | Arguments | Result |
 |---|---|---|
@@ -255,6 +274,74 @@ To send a photo: make a small JPEG thumbnail (longest side 320 px, under
 then `msg.send {conv_id, text, attachments: [result.ok]}`. A voice message is
 an attachment with `voice: true`, `duration_ms` and a `waveform` of up to 64
 bytes (one loudness value per bar).
+
+### Message archive
+
+An opt-in, end-to-end encrypted backup of this account's message history on
+its own server, so a person who loses every device gets earlier messages
+back after `recovery.restore`. It is off by default. The switch is synced to
+the account's other devices; any of them may upload, and the last upload
+wins. Hosts decide when to back up; the engine only answers whether one is
+due.
+
+When the person turns it on, show this sentence, which is also `notice` in
+`archive.status`:
+
+"Miisiij keeps an encrypted copy of your messages on your family's server.
+Your devices and your recovery kit can open it. Anyone who gets your
+recovery kit could read it too."
+
+| Method | Arguments | Result |
+|---|---|---|
+| `archive.status` | | `{enabled, last_success, size, last_error, due, notice}`. Instant. `last_success` is unix ms or `null`; `size` is the bytes this device last stored; `last_error` is the sentence from the last failed attempt or `null` |
+| `archive.due` | | `{due}`. Instant. True when backups are on and the last success is more than 20 hours old, or there has been none |
+| `archive.set_enabled` | `on` | the same object as `archive.status`. Network. On: refused with `archive_needs_kit` until the account has a recovery kit, and with `archive_unavailable` on a server that keeps no backups. Off: backups stop on this device at once and the server copy is removed; if the network is down the answer is a `network` error with `pending: true`, and the removal finishes on a later flush |
+| `archive.backup_now` | | `{uploaded, message, size, conversations, messages}`. Network. Builds, compresses, pads, encrypts and uploads. When nothing changed and the server still holds this device's last upload, it uploads nothing: `uploaded` is false and `message` is "Nothing has changed since the last backup." That still counts as a success for `archive.due` |
+| `archive.restore` | | `{found, conversations, messages, already_present}`. Network. Downloads this account's backup, opens it, and merges it by message id: nothing is duplicated and what is already here keeps its order. `found` is false when there is none. Calling it twice adds nothing the second time. A backup that is damaged, altered, cut short or from another account fails with `crypto` and imports nothing. After a restore, backups are on for this device |
+
+Examples:
+
+```json
+call("archive.set_enabled", "{\"on\": true}")
+{"ok": {"enabled": true, "last_success": null, "size": 0, "last_error": null, "due": true,
+        "notice": "Miisiij keeps an encrypted copy of your messages on your family's server. Your devices and your recovery kit can open it. Anyone who gets your recovery kit could read it too."},
+ "events": [], "pending": false}
+
+call("archive.backup_now", "{}")
+{"ok": {"uploaded": true, "message": "Backed up.", "size": 65571, "conversations": 2, "messages": 4},
+ "events": [], "pending": false}
+
+call("archive.restore", "{}")
+{"ok": {"found": true, "conversations": 2, "messages": 4, "already_present": 0},
+ "events": [{"t": "conv_updated", "conv_id": "..."}], "pending": true}
+```
+
+What a host does:
+
+1. Settings: a switch "Back up my messages". When it is turned on, call
+   `archive.set_enabled {on: true}` and show the sentence above. On
+   `archive_needs_kit`, show its message, offer the recovery kit screen,
+   then try again. Read `archive.status` to draw the switch, the time of
+   the last backup and any `last_error`.
+2. Whenever the app comes to the foreground, and from a background task
+   about once a day, call `archive.due` on the instant lane. Only when it
+   is true, call `archive.backup_now` on the network lane, preferably on
+   Wi-Fi and power. Never call it in a loop: a failure is recorded in
+   `last_error`, and the next due check tries again.
+3. After `recovery.restore` succeeds on a new device, call `archive.restore`
+   once, then follow the usual rule on `pending`. Show the counts, for
+   example "Restored 120 messages in 3 conversations". When `found` is
+   false, tell the person there was no backup.
+4. A restored conversation has `restored: true` until the people in it let
+   this device back in; see the conversation view.
+5. Turning the switch off calls `archive.set_enabled {on: false}`. A
+   `network` error there means the copy on the server is removed when the
+   network is back; tell the person that.
+
+The backup does not hold attachment files. Their descriptors come back, but
+an attachment older than 30 days is gone from the server and cannot be
+opened after a restore. Messages set to disappear and messages deleted for
+everyone are never in a backup.
 
 ### Sync
 

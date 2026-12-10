@@ -89,10 +89,16 @@ struct ServerInfo: Codable, Sendable, Equatable {
     /// True only while the server lets a person start without an invitation. An older server
     /// leaves it out, which reads as false.
     var openSignup: Bool?
+    /// The largest message backup this server keeps for one account, in bytes. 0, or left out by an
+    /// older server, means it keeps no message backups.
+    var maxArchiveBytes: Int64?
+
+    /// Whether this server keeps message backups at all.
+    var keepsMessageBackups: Bool { (maxArchiveBytes ?? 0) > 0 }
 
     enum CodingKeys: String, CodingKey {
         case name, `protocol`, version, maxBlobBytes = "max_blob_bytes", callsEnabled = "calls_enabled", push
-        case openSignup = "open_signup"
+        case openSignup = "open_signup", maxArchiveBytes = "max_archive_bytes"
     }
 }
 
@@ -238,12 +244,15 @@ struct ConversationView: Codable, Sendable, Equatable, Identifiable {
     var blocked: String?
     /// A direct conversation whose other person this account has blocked.
     var peerBlocked: Bool
+    /// Came back from the message backup, and the people in it have not let this device back in yet.
+    /// `left` is true as well, so sending is refused.
+    var restored: Bool
 
     var isGroup: Bool { kind == "group" }
 
     enum CodingKeys: String, CodingKey {
         case id, kind, title, peer, peerVerified = "peer_verified", members, last, lastTS = "last_ts"
-        case unread, muted, disappearSecs = "disappear_secs", left, blocked, peerBlocked = "peer_blocked"
+        case unread, muted, disappearSecs = "disappear_secs", left, blocked, peerBlocked = "peer_blocked", restored
     }
 
     init(from decoder: Decoder) throws {
@@ -262,13 +271,15 @@ struct ConversationView: Codable, Sendable, Equatable, Identifiable {
         left = try c.decodeIfPresent(Bool.self, forKey: .left) ?? false
         blocked = try c.decodeIfPresent(String.self, forKey: .blocked)
         peerBlocked = try c.decodeIfPresent(Bool.self, forKey: .peerBlocked) ?? false
+        restored = try c.decodeIfPresent(Bool.self, forKey: .restored) ?? false
     }
 
     init(id: String, kind: String, title: String, peer: String? = nil, peerVerified: Bool = false,
          members: [Member] = [], last: MessageView? = nil, lastTS: Int64 = 0, unread: Int = 0,
          muted: Bool = false, disappearSecs: Int = 0, left: Bool = false, blocked: String? = nil,
-         peerBlocked: Bool = false) {
+         peerBlocked: Bool = false, restored: Bool = false) {
         self.peerBlocked = peerBlocked
+        self.restored = restored
         self.id = id
         self.kind = kind
         self.title = title
@@ -413,6 +424,71 @@ struct MessagePage: Codable, Sendable, Equatable {
 }
 
 struct SentMessage: Codable, Sendable, Equatable { var id: String }
+
+// MARK: - Message backup (archive.*)
+
+/// `archive.status`, and the answer to `archive.set_enabled`.
+struct ArchiveStatus: Codable, Sendable, Equatable {
+    var enabled: Bool
+    /// Unix milliseconds of the last successful backup, or nil when there has been none.
+    var lastSuccess: Int64?
+    /// Bytes this device last stored on the server.
+    var size: Int64
+    /// The engine's sentence from the last failed attempt.
+    var lastError: String?
+    var due: Bool
+    /// The sentence shown while backups are on.
+    var notice: String
+
+    enum CodingKeys: String, CodingKey {
+        case enabled, lastSuccess = "last_success", size, lastError = "last_error", due, notice
+    }
+
+    init(enabled: Bool, lastSuccess: Int64? = nil, size: Int64 = 0, lastError: String? = nil, due: Bool = false,
+         notice: String = "") {
+        self.enabled = enabled
+        self.lastSuccess = lastSuccess
+        self.size = size
+        self.lastError = lastError
+        self.due = due
+        self.notice = notice
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
+        lastSuccess = try c.decodeIfPresent(Int64.self, forKey: .lastSuccess)
+        size = try c.decodeIfPresent(Int64.self, forKey: .size) ?? 0
+        lastError = try c.decodeIfPresent(String.self, forKey: .lastError)
+        due = try c.decodeIfPresent(Bool.self, forKey: .due) ?? false
+        notice = try c.decodeIfPresent(String.self, forKey: .notice) ?? ""
+    }
+
+    var lastSuccessDate: Date? { lastSuccess.map { Date(timeIntervalSince1970: TimeInterval($0) / 1000) } }
+}
+
+struct ArchiveDue: Codable, Sendable, Equatable { var due: Bool }
+
+/// `archive.backup_now`.
+struct ArchiveBackup: Codable, Sendable, Equatable {
+    var uploaded: Bool
+    var message: String
+    var size: Int64
+    var conversations: Int
+    var messages: Int
+}
+
+/// `archive.restore`.
+struct ArchiveRestore: Codable, Sendable, Equatable {
+    var found: Bool
+    var conversations: Int
+    var messages: Int
+    var alreadyPresent: Int
+
+    enum CodingKeys: String, CodingKey {
+        case found, conversations, messages, alreadyPresent = "already_present"
+    }
+}
 
 struct SyncWS: Codable, Sendable, Equatable {
     var url: String

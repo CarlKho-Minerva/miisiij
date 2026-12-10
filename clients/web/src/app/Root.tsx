@@ -13,6 +13,7 @@ import { getPrefs } from "../settings/prefs";
 import { Onboarding } from "../screens/Onboarding";
 import { Shell } from "./Shell";
 import { services } from "./services";
+import { cancelBackupCheck, scheduleBackupCheck } from "./backup";
 import { Confirm, Wordmark } from "../ui/parts";
 import { Icon } from "../ui/Icon";
 import { navigate } from "../router";
@@ -85,6 +86,7 @@ export async function enterApp(fromOnboarding = false) {
   const calls = await store.loadCalls();
   setState({ phase: "app" });
   services.calls?.resume(calls);
+  scheduleBackupCheck();
 }
 
 function announce(text: string) {
@@ -212,7 +214,11 @@ export function Root() {
 
   useEffect(() => {
     void boot(false);
-    const vis = () => services.engine?.hint({ visible: !document.hidden });
+    const vis = () => {
+      services.engine?.hint({ visible: !document.hidden });
+      if (document.hidden) cancelBackupCheck();
+      else scheduleBackupCheck();
+    };
     const on = () => services.engine?.hint({ online: true });
     const off = () => services.engine?.hint({ online: false });
     document.addEventListener("visibilitychange", vis);

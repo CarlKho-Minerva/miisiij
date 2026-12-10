@@ -32,6 +32,8 @@ final class AppModel {
     private(set) var typing: [String: [String: Date]] = [:]
     private(set) var connection: SyncLoop.State = .stopped
     private(set) var serverInfo: ServerInfo?
+    /// The message backup switch and its last result (`archive.status`), for Settings.
+    private(set) var backupStatus: ArchiveStatus?
     /// A sentence shown once in a banner (identity changes, security notices). Cleared when read.
     var notice: String?
     /// An invitation link opened from outside (a tapped link or the URL scheme), for onboarding.
@@ -59,6 +61,7 @@ final class AppModel {
     @ObservationIgnored private var lastTypingSent: [String: Date] = [:]
     @ObservationIgnored let notifications = MessageNotifier()
     @ObservationIgnored private var groupCodes: [String: GroupCode] = [:]
+    @ObservationIgnored let backupRunner = BackupRunner()
     /// Other parts of the app (calls) that want engine events too.
     @ObservationIgnored private var eventObservers: [@MainActor ([EngineEvent]) -> Void] = []
     /// Called after an account exists and the loop runs, so calls and push can register.
@@ -126,15 +129,17 @@ final class AppModel {
         sync?.start()
         await refreshConversations()
         await refreshContacts()
-        if let server = account?.server {
-            serverInfo = try? await host?.call("server.info", ["server": server], as: ServerInfo.self)
-        }
+        await refreshServerInfo()
+        await refreshBackupStatus()
         onReady?()
         // A link that opened the app before it knew there was an account on this phone.
         if let link = pendingInvite {
             pendingInvite = nil
             await handleSignedIn(.invitation(link))
         }
+        // The switch may have changed on another device while this one was closed.
+        if !isRunningTests { rescheduleBackgroundBackup() }
+        Task { await self.backUpIfDue() }
     }
 
     /// After registration, linking or restoring.
@@ -153,6 +158,7 @@ final class AppModel {
         isActive = active
         sync?.setForeground(active)
         if active, let id = visibleConversationID { markReadIfVisible(id) }
+        if active, phase == .ready { Task { await self.backUpIfDue() } }
     }
 
     // MARK: Events
@@ -218,6 +224,8 @@ final class AppModel {
         pendingDeviceLink = nil
         openConversationRequest = nil
         groupCodes = [:]
+        backupStatus = nil
+        if !isRunningTests { BackupBackgroundTask.cancel() }
         phase = .signedOut
     }
 
@@ -559,6 +567,88 @@ final class AppModel {
     func renameDevice(_ name: String) async throws {
         try await host?.run("devices.rename", ["name": name])
         account?.deviceName = name
+    }
+
+    // MARK: Message backup
+
+    func refreshServerInfo() async {
+        guard let host, let server = account?.server else { return }
+        if let info = try? await host.call("server.info", ["server": server], as: ServerInfo.self) {
+            serverInfo = info
+        }
+    }
+
+    func refreshBackupStatus() async {
+        guard let host, account != nil else { return }
+        if let status = try? await host.call("archive.status", as: ArchiveStatus.self) {
+            backupStatus = status
+        }
+    }
+
+    /// Turns message backup on or off (`archive.set_enabled`). Throws the engine's error; the status
+    /// is read again either way, because turning it off changes the switch even when the server
+    /// copy waits for the network.
+    func setBackup(on: Bool) async throws {
+        guard let host else { throw EngineError.host("Miisiij is not ready yet.") }
+        do {
+            backupStatus = try await host.call("archive.set_enabled", ["on": on], as: ArchiveStatus.self)
+        } catch {
+            await refreshBackupStatus()
+            if !isRunningTests { rescheduleBackgroundBackup() }
+            throw error
+        }
+        if !isRunningTests { rescheduleBackgroundBackup() }
+        if on { Task { await self.backUpIfDue() } }
+    }
+
+    /// "Back up now": one backup, whether or not one is due.
+    func backUpNow() async throws -> ArchiveBackup {
+        guard let host else { throw EngineError.host("Miisiij is not ready yet.") }
+        defer { Task { await self.afterBackupAttempt() } }
+        return try await host.archiveBackupNow()
+    }
+
+    /// On every return to the foreground and from the daily background task: asks `archive.due` on
+    /// the instant lane, and only when it is true runs one `archive.backup_now` on the network lane.
+    @discardableResult
+    func backUpIfDue() async -> BackupRunner.Outcome {
+        guard let host, phase == .ready else { return .notDue }
+        let outcome = await backupRunner.runIfDue(host)
+        if outcome != .notDue, outcome != .busy { await afterBackupAttempt() }
+        return outcome
+    }
+
+    private func afterBackupAttempt() async {
+        await refreshBackupStatus()
+        if !isRunningTests { rescheduleBackgroundBackup() }
+    }
+
+    /// Asks iOS for the next daily run while backups are on, and cancels it while they are off.
+    private func rescheduleBackgroundBackup() {
+        guard let status = backupStatus else { return }
+        if status.enabled {
+            BackupBackgroundTask.schedule(lastSuccess: status.lastSuccessDate)
+        } else {
+            BackupBackgroundTask.cancel()
+        }
+    }
+
+    /// The daily background task: opens the engine if iOS started the app just for this, then one
+    /// due check. True unless a backup was tried and failed.
+    func runBackgroundBackup() async -> Bool {
+        if host == nil { await start() }
+        guard phase == .ready else { return true }
+        if backupStatus == nil { await refreshBackupStatus() }
+        let outcome = await backUpIfDue()
+        rescheduleBackgroundBackup()
+        if case .failed = outcome { return false }
+        return true
+    }
+
+    /// After `recovery.restore`: brings back the earlier messages from the backup, once.
+    func restoreMessageBackup() async throws -> ArchiveRestore {
+        guard let host else { throw EngineError.host("Miisiij is not ready yet.") }
+        return try await host.call("archive.restore", as: ArchiveRestore.self)
     }
 
     func signOut() async throws {

@@ -35,6 +35,7 @@ pub async fn run(
     let metrics = Arc::new(metrics::Metrics::default());
     let conn = db::open(&config.data_dir)?;
     std::fs::create_dir_all(routes::blobs::tmp_dir(&config.data_dir))?;
+    std::fs::create_dir_all(routes::archive::tmp_dir(&config.data_dir))?;
     let signup_key = signup::AddressKey::load_or_create(&config.data_dir)?;
     let db = db::Db::new(conn, metrics.clone());
     let cancel = CancellationToken::new();

@@ -8,6 +8,7 @@ import { navigate } from "../router";
 import { RUN_GAP_MS, groupMessages } from "../lib/grouping";
 import { noticeSentence } from "../lib/systemNotice";
 import { clockTime, sameDay, timerWords } from "../lib/format";
+import { RESTORED_LINE } from "../lib/backup";
 import { ConvAvatar, Sheet } from "../ui/parts";
 import { Icon } from "../ui/Icon";
 import { MessageItem, Lightbox, type MessageActions } from "./chat/MessageItem";
@@ -162,7 +163,9 @@ export function Chat({ convId }: { convId: string }) {
 
   const others = conv.members.filter((m) => !m.me).length;
   const typingNames = [...(typingMap?.keys() ?? [])].filter((u) => u !== me).map((u) => conv.members.find((m) => m.user_id === u)?.name || "Someone");
-  const disabled = conv.blocked ? `Sending is paused. ${conv.blocked}` : conv.left ? "You are no longer in this conversation." : null;
+  // A conversation back from the message backup is read-only until someone
+  // in it lets this device in again; it says so where the composer would be.
+  const disabled = conv.blocked ? `Sending is paused. ${conv.blocked}` : conv.restored ? RESTORED_LINE : conv.left ? "You are no longer in this conversation." : null;
   const canCall = !conv.blocked && !conv.left && others > 0;
 
   return (

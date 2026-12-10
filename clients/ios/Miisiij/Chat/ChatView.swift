@@ -320,6 +320,8 @@ struct ChatView: View {
     private var bottomBar: some View {
         if let conversation, let blocked = conversation.blocked {
             frozenNotice(title: "This conversation is paused", sentence: blocked)
+        } else if let conversation, conversation.restored {
+            restoredNotice
         } else if let conversation, conversation.left {
             frozenNotice(title: "You are no longer in this conversation",
                          sentence: "You left or were removed, so you cannot send messages here. Earlier messages stay on this phone.")
@@ -335,6 +337,22 @@ struct ChatView: View {
                      onFinishRecording: finishRecording,
                      focused: $composerFocused)
         }
+    }
+
+    /// A conversation that came back from the message backup: its history shows, and sending waits
+    /// until someone in it opens Miisiij and lets this iPhone back in. Calm, not a warning.
+    private var restoredNotice: some View {
+        Text(BackupWording.restoredLine)
+            .font(Theme.Font.secondary)
+            .foregroundStyle(Theme.Ink.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .miiSurface(.raised, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Theme.Page.background.ignoresSafeArea(edges: .bottom))
+            .accessibilityLabel(Text(BackupWording.restoredLine))
     }
 
     private func frozenNotice(title: String, sentence: String) -> some View {

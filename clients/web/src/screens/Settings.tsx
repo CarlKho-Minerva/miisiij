@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { extensions } from "@extensions";
-import type { Contact, DiagInfo, Device } from "../core/types";
+import type { ArchiveStatus, BackupResult, Contact, DiagInfo, Device } from "../core/types";
 import { engine, errorWords } from "../app/services";
 import { startOver } from "../app/Root";
 import { notify, setState, useApp } from "../state/store";
@@ -11,6 +11,9 @@ import { Icon, type IconName } from "../ui/Icon";
 import { SafetyNumber } from "./chat/ConvInfo";
 import { setBlocked } from "./chat/Person";
 import { Diagnostics } from "./Diagnostics";
+import { BackupView, type BackupBusy, type BackupNote } from "./Backup";
+import { bumpBackup, useServerKeepsBackups } from "../app/backup";
+import { REMOVAL_WAITS, TURN_OFF_BODY, backupResultSentence, backupSubtitle } from "../lib/backup";
 import { playTestTone } from "../calls/ringtone";
 
 const SECTIONS: { id: string; title: string; icon: IconName }[] = [
@@ -18,6 +21,7 @@ const SECTIONS: { id: string; title: string; icon: IconName }[] = [
   { id: "media", title: "Audio and video", icon: "mic" },
   { id: "notifications", title: "Notifications", icon: "bell" },
   { id: "privacy", title: "Privacy and security", icon: "shield" },
+  { id: "backup", title: "Message backup", icon: "archive" },
   { id: "devices", title: "Linked devices", icon: "link" },
   { id: "diagnostics", title: "Diagnostics", icon: "waveform" },
   { id: "assistants", title: "Assistants (off)", icon: "sparkle" },
@@ -41,7 +45,10 @@ export function Settings({ section }: { section: string | null }) {
         <div className="scroll">
           <div className="page">
             <div className="list-section settings-list">
-              {SECTIONS.filter((s) => s.id !== "assistants" || extensions.length > 0).map((s) => (
+              {SECTIONS.filter((s) => s.id !== "assistants" || extensions.length > 0).map((s) =>
+                s.id === "backup" ? (
+                  <BackupRow key={s.id} title={s.title} icon={s.icon} />
+                ) : (
                 <button key={s.id} className="list-row" onClick={() => navigate(`/settings/${s.id}`)}>
                   <span className="icon-sq">
                     <Icon name={s.icon} size={20} />
@@ -49,7 +56,8 @@ export function Settings({ section }: { section: string | null }) {
                   <span className="grow">{s.id === "assistants" ? assistantsTitle : s.title}</span>
                   <Icon name="chevron" size={18} />
                 </button>
-              ))}
+                ),
+              )}
             </div>
           </div>
         </div>
@@ -72,6 +80,9 @@ export function Settings({ section }: { section: string | null }) {
       break;
     case "devices":
       body = <Devices />;
+      break;
+    case "backup":
+      body = <MessageBackup />;
       break;
     case "diagnostics":
       body = <Diagnostics />;
@@ -447,6 +458,164 @@ function Privacy() {
       )}
       {kit && <RecoveryKit kit={kit} onClose={() => setKit(null)} />}
     </div>
+  );
+}
+
+// ---- message backup (docs/ENGINE_API.md, "Message archive")
+
+function useArchiveStatus(): [ArchiveStatus | null, (s: ArchiveStatus) => void, () => Promise<void>] {
+  const version = useApp((s) => s.backupVersion);
+  const [status, setStatus] = useState<ArchiveStatus | null>(null);
+  const read = () =>
+    engine()
+      .call<ArchiveStatus>("archive.status")
+      .then(setStatus)
+      .catch(() => undefined);
+  useEffect(() => {
+    void read();
+  }, [version]);
+  return [status, setStatus, read];
+}
+
+/** The settings row, with what the backup is doing under its name. */
+function BackupRow({ title, icon }: { title: string; icon: IconName }) {
+  const [status] = useArchiveStatus();
+  const keeps = useServerKeepsBackups();
+  // A server that stopped keeping backups still lets the switch be turned off.
+  const disabled = keeps === false && !status?.enabled;
+  const sub = backupSubtitle(status, disabled ? false : keeps === false ? null : keeps);
+  return (
+    <button className="list-row" disabled={disabled} onClick={() => navigate("/settings/backup")}>
+      <span className="icon-sq">
+        <Icon name={icon} size={20} />
+      </span>
+      <span className="grow">
+        {title}
+        {sub && (
+          <span className="caption" style={{ display: "block" }} data-testid="backup-subtitle">
+            {sub}
+          </span>
+        )}
+      </span>
+      {!disabled && <Icon name="chevron" size={18} />}
+    </button>
+  );
+}
+
+/** Set when turning on was refused for want of a recovery kit, so coming
+ *  back to this screen tries again. */
+const TURN_ON_AFTER_KIT = "miisiij.backup.turnOnAfterKit";
+
+function MessageBackup() {
+  const [status, setStatus, read] = useArchiveStatus();
+  const keeps = useServerKeepsBackups();
+  const [busy, setBusy] = useState<BackupBusy>(null);
+  const [needsKit, setNeedsKit] = useState<string | null>(null);
+  const [note, setNote] = useState<BackupNote>(null);
+  const [askOff, setAskOff] = useState(false);
+  const [kit, setKit] = useState<string | null>(null);
+
+  const backUpNow = async () => {
+    setBusy("now");
+    setNote(null);
+    try {
+      const r = await engine().call<BackupResult>("archive.backup_now");
+      setNote({ text: backupResultSentence(r), tone: "info" });
+    } catch (e) {
+      // A failed attempt is recorded as `last_error`, which the screen shows
+      // as the engine wrote it; anything else is said here.
+      const s = await engine()
+        .call<ArchiveStatus>("archive.status")
+        .catch(() => null);
+      if (!s?.last_error) setNote({ text: errorWords(e), tone: "bad" });
+    }
+    await read();
+    bumpBackup();
+    setBusy(null);
+  };
+
+  const turnOn = async () => {
+    setBusy("on");
+    setNote(null);
+    try {
+      const s = await engine().call<ArchiveStatus>("archive.set_enabled", { on: true });
+      setStatus(s);
+      setNeedsKit(null);
+      sessionStorage.removeItem(TURN_ON_AFTER_KIT);
+      bumpBackup();
+      setBusy(null);
+      // The first backup right away, so the person sees it work.
+      if (s.enabled && s.due) await backUpNow();
+      return;
+    } catch (e) {
+      if ((e as { code?: string }).code === "archive_needs_kit") {
+        setNeedsKit(errorWords(e));
+        sessionStorage.setItem(TURN_ON_AFTER_KIT, "1");
+      } else setNote({ text: errorWords(e), tone: "bad" });
+    }
+    setBusy(null);
+  };
+
+  const turnOff = async () => {
+    setAskOff(false);
+    setBusy("off");
+    setNote(null);
+    setNeedsKit(null);
+    sessionStorage.removeItem(TURN_ON_AFTER_KIT);
+    try {
+      setStatus(await engine().call<ArchiveStatus>("archive.set_enabled", { on: false }));
+    } catch (e) {
+      const s = await engine()
+        .call<ArchiveStatus>("archive.status")
+        .catch(() => null);
+      if (s) setStatus(s);
+      // Off here already; only the removal on the server waits.
+      if ((e as { code?: string }).code === "network" && s && !s.enabled) setNote({ text: REMOVAL_WAITS, tone: "info" });
+      else setNote({ text: errorWords(e), tone: "bad" });
+    }
+    bumpBackup();
+    setBusy(null);
+  };
+
+  // Back from making a recovery kit elsewhere: try turning on again, once.
+  useEffect(() => {
+    if (sessionStorage.getItem(TURN_ON_AFTER_KIT)) {
+      sessionStorage.removeItem(TURN_ON_AFTER_KIT);
+      void turnOn();
+    }
+  }, []);
+
+  return (
+    <>
+      <BackupView
+        status={status}
+        keeps={keeps}
+        busy={busy}
+        needsKit={needsKit}
+        note={note}
+        onSwitch={(v) => (v ? void turnOn() : setAskOff(true))}
+        onBackUpNow={() => void backUpNow()}
+        onMakeKit={async () => {
+          try {
+            const r = await engine().call<{ kit: string }>("recovery.create");
+            setKit(r.kit);
+          } catch (e) {
+            notify(errorWords(e), "bad");
+          }
+        }}
+      />
+      {askOff && <Confirm title="Turn off message backup?" body={<p>{TURN_OFF_BODY}</p>} confirm="Turn off" danger onClose={() => setAskOff(false)} onConfirm={() => void turnOff()} />}
+      {kit && (
+        <RecoveryKit
+          kit={kit}
+          onClose={() => {
+            setKit(null);
+            // The person is back from the kit: try turning backups on again.
+            void turnOn();
+          }}
+        />
+      )}
+    </>
   );
 }
 

@@ -109,7 +109,7 @@ pub async fn upload(State(state): State<AppState>, auth: Auth, body: Body) -> Ap
 }
 
 /// Streams the body to `path`, fsyncs it, and returns its size.
-async fn write_body(path: &FsPath, body: Body, max: u64) -> ApiResult<u64> {
+pub(crate) async fn write_body(path: &FsPath, body: Body, max: u64) -> ApiResult<u64> {
     let mut file = tokio::fs::File::create(path).await?;
     let mut stream = body.into_data_stream();
     let mut size: u64 = 0;

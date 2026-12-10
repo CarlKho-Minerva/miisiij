@@ -9,6 +9,7 @@
 //!   the server gives a definite answer.
 //! * The state lock is never held across a network call.
 
+use crate::archive;
 use crate::blob;
 use crate::content::{Attachment, Body, CallAction, ConvKind, SyncMsg};
 use crate::error::{Error, Result};
@@ -670,6 +671,7 @@ impl Engine {
                 Todo::Reconcile(user_id) => self.reconcile(user_id),
                 Todo::FetchUser(user_id) => self.fetch_user(user_id).map(|_| ()),
                 Todo::ImportHistory(att) => self.import_history(att),
+                Todo::ArchiveDelete(version) => self.archive_delete_remote(version.as_deref()),
             };
             match result {
                 Ok(()) => {}
@@ -1753,6 +1755,177 @@ impl Engine {
         Ok(())
     }
 
+    // ---- message archive ---------------------------------------------------
+
+    /// The server's archive cap, or a refusal when it keeps no archives.
+    fn archive_cap(&self) -> Result<u64> {
+        let server = self.creds()?.0;
+        let info = self.server_info(&server)?;
+        if info.max_archive_bytes == 0 {
+            return Err(Error::refused(archive::codes::UNAVAILABLE, archive::UNAVAILABLE_SENTENCE));
+        }
+        Ok(info.max_archive_bytes)
+    }
+
+    /// Turns the message archive on or off for this device and, through
+    /// their own conversation, for the account's other devices.
+    ///
+    /// On: refused until the account has a recovery record on the server,
+    /// because without a kit nobody who loses every device could open it.
+    /// Off: this device stops at once; the server copy is removed now, or,
+    /// when the network is down, on the next flush (the answer is then a
+    /// `network` error with `pending: true`).
+    pub fn archive_set_enabled(&self, on: bool) -> Result<()> {
+        if on {
+            {
+                let _n = self.net();
+                if self.read(|i| Ok(i.archive.enabled))? {
+                    return Ok(());
+                }
+                self.archive_cap()?;
+                let info: ArchiveInfo = self.get("/v1/archive/info")?;
+                if !info.recovery {
+                    return Err(Error::refused(archive::codes::NEEDS_KIT, archive::NEEDS_KIT_SENTENCE));
+                }
+                self.write(|i| {
+                    let now = i.now();
+                    i.set_archive_switch(true, now)
+                })?;
+            }
+            // Tells the other devices; a network failure leaves it queued.
+            return self.flush_now();
+        }
+        self.write(|i| {
+            let now = i.now();
+            i.set_archive_switch(false, now)
+        })?;
+        self.flush_now()?;
+        if self.read(|i| Ok(i.todo.contains(&Todo::ArchiveDelete(None))))? {
+            return Err(Error::Network("Backups are off on this device. The copy on the server will be removed when the network is back.".into()));
+        }
+        Ok(())
+    }
+
+    /// Removes the server copy: all of it, or only `version` if that is
+    /// still the current one.
+    fn archive_delete_remote(&self, version: Option<&str>) -> Result<()> {
+        let path = match version {
+            Some(v) if miisiij_proto::identity::is_hex_id(v) => format!("/v1/archive?version={v}"),
+            Some(_) => return Ok(()),
+            None => "/v1/archive".to_string(),
+        };
+        let (server, token) = self.creds()?;
+        self.raw("DELETE", &server, &path, Some(&token), Vec::new(), true)?;
+        self.write(|i| {
+            if version.is_none() || i.archive.version.as_deref() == version {
+                i.archive.version = None;
+                i.archive.digest = None;
+                i.archive.size = 0;
+                i.archive.last_success = None;
+                i.save_archive();
+            }
+            Ok(())
+        })
+    }
+
+    fn archive_failed(&self, e: Error) -> Error {
+        let message = e.host_message();
+        let _ = self.write(|i| {
+            i.archive.last_error = Some(message);
+            i.save_archive();
+            Ok(())
+        });
+        e
+    }
+
+    /// Builds, encrypts and uploads this device's archive. When the content
+    /// is unchanged and the server still holds this device's last upload,
+    /// it uploads nothing and says so; that still counts as a success for
+    /// `archive.due`.
+    pub fn archive_backup_now(&self) -> Result<BackupOutcome> {
+        let _n = self.net();
+        let (enabled, doc, key, now) = self.read(|i| {
+            let key = archive::key_for(&i.me()?.aik_secret);
+            Ok((i.archive.enabled, i.archive_doc()?, key, i.now()))
+        })?;
+        if !enabled {
+            return Err(Error::refused(archive::codes::OFF, archive::OFF_SENTENCE));
+        }
+        let (conversations, messages) = (doc.convs.len() as u64, doc.messages.len() as u64);
+        // Serialising and compressing happen outside the state lock.
+        let encoded = archive::encode(&doc, now)?;
+        drop(doc);
+        let digest = hex::encode(encoded.digest);
+        let cap = self.archive_cap().map_err(|e| self.archive_failed(e))?;
+        let remote: ArchiveInfo = self.get("/v1/archive/info").map_err(|e| self.archive_failed(e))?;
+        let (last_digest, last_version) = self.read(|i| Ok((i.archive.digest.clone(), i.archive.version.clone())))?;
+        if last_digest.as_deref() == Some(digest.as_str()) && remote.version.is_some() && remote.version == last_version {
+            self.write(|i| {
+                i.archive.last_success = Some(i.now());
+                i.archive.last_error = None;
+                i.save_archive();
+                Ok(())
+            })?;
+            return Ok(BackupOutcome { uploaded: false, message: "Nothing has changed since the last backup.", size: remote.size, conversations, messages });
+        }
+        let sealed = archive::seal(&key, &encoded, cap).map_err(|e| self.archive_failed(e))?;
+        drop(encoded);
+        self.write(|i| {
+            i.archive.last_attempt = Some(i.now());
+            i.save_archive();
+            Ok(())
+        })?;
+        let (server, token) = self.creds()?;
+        let resp: ArchivePutResp = self
+            .raw("PUT", &server, "/v1/archive", Some(&token), sealed, false)
+            .and_then(|body| parse(&body))
+            .map_err(|e| self.archive_failed(e))?;
+        self.write(|i| {
+            i.archive.last_success = Some(i.now());
+            i.archive.last_error = None;
+            i.archive.size = resp.size;
+            i.archive.digest = Some(digest);
+            i.archive.version = Some(resp.version.clone());
+            // Turned off while this upload was on its way: take it back.
+            if !i.archive.enabled {
+                let t = Todo::ArchiveDelete(Some(resp.version.clone()));
+                if !i.todo.contains(&t) {
+                    i.todo.push(t);
+                }
+            }
+            i.save_archive();
+            Ok(())
+        })?;
+        Ok(BackupOutcome { uploaded: true, message: "Backed up.", size: resp.size, conversations, messages })
+    }
+
+    /// Fetches this account's archive, opens it, and merges it in. Nothing
+    /// is written unless the whole archive opened and checked out. Turns
+    /// backups back on here, since the person had them on.
+    pub fn archive_restore(&self) -> Result<Option<crate::state::ArchiveImport>> {
+        let _n = self.net();
+        let (key, me) = self.read(|i| Ok((archive::key_for(&i.me()?.aik_secret), i.me()?.user_id.clone())))?;
+        let (server, token) = self.creds()?;
+        let sealed = match self.raw("GET", &server, "/v1/archive", Some(&token), Vec::new(), false) {
+            Ok(body) => body,
+            Err(Error::Server { status: 404, .. }) => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        let doc = archive::open(&key, &sealed)?;
+        if doc.user_id != me {
+            return Err(Error::Untrusted("This backup belongs to a different account. Nothing was imported.".into()));
+        }
+        let out = self.write(|i| {
+            let out = i.import_archive(doc)?;
+            if !i.archive.enabled {
+                let now = i.now();
+                i.set_archive_switch(true, now)?;
+            }
+            Ok(out)
+        })?;
+        Ok(Some(out))
+    }
+
     // ---- attachments -------------------------------------------------------
 
     /// Encrypts and uploads a file. The returned descriptor, which holds the
@@ -1947,6 +2120,16 @@ impl Engine {
         let ws = if let Some(rest) = server.strip_prefix("https://") { format!("wss://{rest}/v1/ws") } else { format!("ws://{}/v1/ws", server.trim_start_matches("http://")) };
         Ok((ws, token))
     }
+}
+
+/// What `archive.backup_now` did.
+pub struct BackupOutcome {
+    pub uploaded: bool,
+    pub message: &'static str,
+    /// Bytes stored on the server.
+    pub size: u64,
+    pub conversations: u64,
+    pub messages: u64,
 }
 
 fn usable_conv(i: &Inner, conv: &str) -> Result<()> {

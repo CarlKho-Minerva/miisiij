@@ -30,6 +30,9 @@ hkdf = "0.12"
 chacha20poly1305 = { version = "0.10", features = ["stream"] }
 getrandom = "0.2"
 zeroize = "1"
+# Compresses the message archive before it is padded and encrypted. The
+# pure-Rust backend only (no C library), so the browser build keeps working.
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 ureq = { version = "2", optional = true }
 
 [dev-dependencies]

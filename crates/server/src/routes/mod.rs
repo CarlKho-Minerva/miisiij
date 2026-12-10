@@ -3,6 +3,7 @@
 
 pub mod accounts;
 pub mod admin;
+pub mod archive;
 pub mod blobs;
 pub mod calls;
 pub mod delivery;
@@ -433,6 +434,8 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/keypackages/claim", post(accounts::kp_claim))
         .route("/v1/link/{link_id}", put(accounts::link_put))
         .route("/v1/backup", put(accounts::backup_put))
+        .route("/v1/archive", put(archive::put).get(archive::get).delete(archive::delete))
+        .route("/v1/archive/info", get(archive::info))
         .route("/v1/push", put(accounts::push_put))
         .route("/v1/account", delete(accounts::account_delete))
         .route("/v1/groups", post(delivery::create_group))

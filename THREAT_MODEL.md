@@ -89,6 +89,8 @@ While open sign-up is on, the server also keeps for two days a keyed hash
 each person who made an account without an invitation, with a count. The
 address is not stored, but whoever holds both the database and that key can
 test a guessed address against it.
+For a person who turned message backup on, the server also knows that a
+backup exists, when it was last replaced and its padded size (item 19).
 Miisiij does not hide who talks to whom from its own server. Signal does more
 here (sealed sender, private groups); Miisiij does not.
 
@@ -110,7 +112,14 @@ These are real and are listed so nobody is surprised by them.
 4. **The account identity key lives on every linked device.** Stealing one
    device's keys gives an attacker the identity until the person notices.
    Revoking the device locks it out of conversations but does not replace
-   the identity key. There is no identity rotation yet.
+   the identity key. There is no identity rotation yet. With message backup
+   on, this reaches the backed-up history too: the backup's key is derived
+   from the identity key, so whoever holds the identity key and can still
+   sign in a device, or controls the server, can read the backup, including
+   messages sent after one device was revoked. A revoked device's own
+   credentials no longer fetch the file, but its stored identity key is
+   enough to sign in a new device. When identity rotation is built, it must
+   re-key the backup.
 5. **Revocations are relayed by the server.** A hostile server that hides a
    revocation from one of a person's other devices could get the revoked
    device let back in by that device. Devices that saw the revocation never
@@ -125,10 +134,13 @@ These are real and are listed so nobody is surprised by them.
    what a sender wrote. Signal's protocol is deniable; MLS is not.
 9. **Disappearing messages are a courtesy.** They delete from honest apps.
    They cannot stop a recipient from copying.
-10. **Recovery restores the identity, not the history.** A person who loses
+10. **History returns only if the backup was on.** A person who loses
     every device and uses the recovery kit keeps their identity and gets back
-    into conversations, without earlier messages. Linking a new device while
-    an old one still works does bring history across.
+    into conversations. Earlier messages come back only if they had turned
+    message backup on, and only as of the last backup. Attachments older
+    than the server's 30 days do not come back, because the backup holds
+    their descriptions and keys, not the files. Linking a new device while
+    an old one still works brings history across either way.
 11. **Metadata.** See "What the server learns anyway". Traffic timing and
     size are visible to the network.
 12. **Local data is held in memory while the app runs** and is encrypted on
@@ -166,6 +178,15 @@ These are real and are listed so nobody is surprised by them.
     A hostile server could use this to have someone removed. It shows in
     the group as a removal, and the person can be added back; the server
     could already keep that person's messages from arriving.
+19. **A message backup gives up forward secrecy for what is in it.** MLS
+    gives each message its own key and forgets it. A backup is the opposite:
+    one file under one long-lived key, derived from the identity key, holding
+    the person's message history. Anyone who gets the recovery kit, or the
+    identity key from a device, and the stored file can read every message
+    in it. The server stores the file and so learns that a backup exists,
+    when it was last replaced and its size after padding (rounded up to a
+    power of two, at least 64 KiB). It is off unless the person turns it on,
+    and turning it off removes the server's copy.
 
 ## Failure behaviour
 

@@ -22,6 +22,9 @@ struct MiisiijApp: App {
         // Created at launch so PushKit and CallKit are ready even when iOS starts the app in the
         // background for an incoming call.
         _calls = State(initialValue: CallManager(model: model, audio: audio))
+        // The daily message backup. iOS requires the handler before the app finishes launching; the
+        // handler opens the engine itself when iOS started the app only for this.
+        BackupBackgroundTask.register { await model.runBackgroundBackup() }
     }
 
     var body: some Scene {

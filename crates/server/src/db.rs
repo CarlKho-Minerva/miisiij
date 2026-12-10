@@ -142,6 +142,17 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (day, addr_hash)
     ) WITHOUT ROWID;
     "#,
+    // 3: the opt-in message archive. One per account. The encrypted file is
+    // on disk under `<data_dir>/archives/<user_id>/<version>`; this row says
+    // which file is current. Never expired; removed with the account.
+    r#"
+    CREATE TABLE archives (
+        user_id    TEXT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+        version    TEXT NOT NULL,
+        size       INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+    );
+    "#,
 ];
 
 pub fn db_path(data_dir: &Path) -> PathBuf {

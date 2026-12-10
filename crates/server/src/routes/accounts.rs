@@ -87,6 +87,7 @@ pub async fn info(State(state): State<AppState>) -> Json<ServerInfo> {
         calls_enabled: state.config.livekit.is_some(),
         push: PushInfo { apns: state.push.is_some(), fcm: false },
         open_signup: open_signup_available(&state).await,
+        max_archive_bytes: state.config.archive_max_bytes,
     })
 }
 
@@ -523,6 +524,7 @@ pub async fn device_revoke(
 }
 
 pub async fn account_delete(State(state): State<AppState>, auth: Auth) -> ApiResult<StatusCode> {
+    let uid = auth.user_id.clone();
     let hub = state.hub.clone();
     let metrics = state.metrics.clone();
     let devices = state
@@ -536,7 +538,7 @@ pub async fn account_delete(State(state): State<AppState>, auth: Auth) -> ApiRes
             let mut outbox = Outbox::default();
             outbox.devices_changed(&tx, &auth.user_id, &devices, super::now_ms())?;
             // Cascades to devices (and everything per device), revocations,
-            // the backup and invitations this user created.
+            // the backup, the archive row and invitations this user created.
             tx.execute("DELETE FROM users WHERE user_id = ?1", params![auth.user_id])?;
             tx.commit()?;
             outbox.flush(&hub, &metrics);
@@ -549,6 +551,7 @@ pub async fn account_delete(State(state): State<AppState>, auth: Auth) -> ApiRes
     for d in &devices {
         super::diagnostics::remove_device_files(&state.config.data_dir, d).await;
     }
+    super::archive::remove_account(&state.config.data_dir, &uid).await;
     Ok(StatusCode::NO_CONTENT)
 }
 

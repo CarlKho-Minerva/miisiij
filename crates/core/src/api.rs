@@ -63,7 +63,19 @@ fn conv_view(i: &Inner, c: &Conversation) -> Value {
         "id": c.id, "kind": c.kind, "title": title, "peer": peer, "peer_verified": verified, "peer_blocked": blocked,
         "members": c.members.iter().map(|u| json!({"user_id": u, "name": name_of(i, u), "me": u == me})).collect::<Vec<_>>(),
         "last": last, "last_ts": c.last_ts, "unread": c.unread, "muted": c.muted,
-        "disappear_secs": c.disappear_secs, "left": c.left, "blocked": c.blocked,
+        "disappear_secs": c.disappear_secs, "left": c.left, "blocked": c.blocked, "restored": c.restored,
+    })
+}
+
+fn archive_due(i: &Inner) -> bool {
+    i.archive.enabled && i.archive.last_success.map(|t| i.now().saturating_sub(t) > crate::archive::DUE_AFTER_MS).unwrap_or(true)
+}
+
+fn archive_view(i: &Inner) -> Value {
+    let a = &i.archive;
+    json!({
+        "enabled": a.enabled, "last_success": a.last_success, "size": a.size,
+        "last_error": a.last_error, "due": archive_due(i), "notice": crate::archive::NOTICE,
     })
 }
 
@@ -171,6 +183,21 @@ impl Engine {
                 self.recovery_restore(&arg::<String>(a, "server")?, &arg::<String>(a, "kit")?, &arg::<String>(a, "device_name")?, opt(a, "revoke_others").unwrap_or(false))?;
                 Value::Null
             }
+            // ---- message archive
+            "archive.status" => self.read(|i| Ok(archive_view(i)))?,
+            "archive.due" => self.read(|i| Ok(json!({"due": archive_due(i)})))?,
+            "archive.set_enabled" => {
+                self.archive_set_enabled(arg(a, "on")?)?;
+                self.read(|i| Ok(archive_view(i)))?
+            }
+            "archive.backup_now" => {
+                let o = self.archive_backup_now()?;
+                json!({"uploaded": o.uploaded, "message": o.message, "size": o.size, "conversations": o.conversations, "messages": o.messages})
+            }
+            "archive.restore" => match self.archive_restore()? {
+                None => json!({"found": false, "conversations": 0, "messages": 0, "already_present": 0}),
+                Some(o) => json!({"found": true, "conversations": o.conversations, "messages": o.messages, "already_present": o.already_present}),
+            },
             // ---- people
             "users.lookup" => {
                 let (info, changed) = self.lookup(&arg::<String>(a, "username")?)?;

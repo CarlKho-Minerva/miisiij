@@ -39,6 +39,9 @@ export interface AppState {
   devicesVersion: number;
   /** Bumped when contacts change. */
   contactsVersion: number;
+  /** Bumped after a message backup ran or its switch changed, so the
+   *  backup screen and its settings row read `archive.status` again. */
+  backupVersion: number;
   /** The conversation on screen, for read marking and notifications. */
   openConv: string | null;
   /** A family group this person asked to join, not arrived yet. */
@@ -62,6 +65,7 @@ let state: AppState = {
   notices: [],
   devicesVersion: 0,
   contactsVersion: 0,
+  backupVersion: 0,
   openConv: null,
   pendingJoin: null,
 };

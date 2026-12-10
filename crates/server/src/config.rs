@@ -60,6 +60,9 @@ pub struct Config {
     pub trusted_proxies: Vec<crate::client_addr::Cidr>,
     /// Who can find whom by exact username.
     pub user_lookup: UserLookup,
+    /// Largest message archive one account may store. 0 means this server
+    /// keeps no archives. Separate from the attachment allowance.
+    pub archive_max_bytes: u64,
 }
 
 /// `GET /v1/users/lookup`: who may find a person by username.
@@ -100,6 +103,7 @@ pub const DEFAULT_BLOB_QUOTA_BYTES: u64 = 5 * 1024 * 1024 * 1024;
 pub const DEFAULT_BLOB_QUOTA_PER_USER_BYTES: u64 = 300 * 1024 * 1024;
 pub const DEFAULT_OPEN_SIGNUP_MAX_ACCOUNTS: u64 = 300;
 pub const DEFAULT_OPEN_SIGNUP_PER_IP_PER_DAY: u32 = 5;
+pub const DEFAULT_ARCHIVE_MAX_BYTES: u64 = 64 * 1024 * 1024;
 
 /// "1", "true", "on" or "yes" is on; "0", "false", "off" or "no" is off.
 /// Anything else is a mistake worth stopping for.
@@ -133,6 +137,7 @@ impl Config {
             blob_quota_per_user_bytes: DEFAULT_BLOB_QUOTA_PER_USER_BYTES,
             trusted_proxies: Vec::new(),
             user_lookup: UserLookup::Anyone,
+            archive_max_bytes: DEFAULT_ARCHIVE_MAX_BYTES,
         }
     }
 
@@ -159,6 +164,9 @@ impl Config {
         if let Some(v) = get("MIISIIJ_BLOB_QUOTA_PER_USER_BYTES") {
             c.blob_quota_per_user_bytes =
                 v.parse().with_context(|| "MIISIIJ_BLOB_QUOTA_PER_USER_BYTES is not a number")?;
+        }
+        if let Some(v) = get("MIISIIJ_ARCHIVE_MAX_BYTES") {
+            c.archive_max_bytes = v.parse().with_context(|| "MIISIIJ_ARCHIVE_MAX_BYTES is not a number")?;
         }
         if let Some(v) = get("MIISIIJ_OPEN_SIGNUP") {
             c.open_signup.enabled = parse_switch("MIISIIJ_OPEN_SIGNUP", &v)?;
@@ -230,6 +238,7 @@ impl fmt::Debug for Config {
             .field("blob_quota_per_user_bytes", &self.blob_quota_per_user_bytes)
             .field("trusted_proxies", &self.trusted_proxies)
             .field("user_lookup", &self.user_lookup)
+            .field("archive_max_bytes", &self.archive_max_bytes)
             .finish()
     }
 }
@@ -299,6 +308,14 @@ mod tests {
         assert_eq!(cfg(&[("MIISIIJ_OPEN_SIGNUP", "1"), ("MIISIIJ_USER_LOOKUP", "anyone")]).unwrap().user_lookup, UserLookup::Anyone);
         assert_eq!(cfg(&[("MIISIIJ_USER_LOOKUP", "Shared")]).unwrap().user_lookup, UserLookup::Shared);
         assert!(cfg(&[("MIISIIJ_USER_LOOKUP", "friends")]).is_err());
+    }
+
+    #[test]
+    fn archive_cap_defaults_to_64_mib_and_zero_turns_it_off() {
+        assert_eq!(cfg(&[]).unwrap().archive_max_bytes, 64 * 1024 * 1024);
+        assert_eq!(cfg(&[("MIISIIJ_ARCHIVE_MAX_BYTES", "1000")]).unwrap().archive_max_bytes, 1000);
+        assert_eq!(cfg(&[("MIISIIJ_ARCHIVE_MAX_BYTES", "0")]).unwrap().archive_max_bytes, 0);
+        assert!(cfg(&[("MIISIIJ_ARCHIVE_MAX_BYTES", "lots")]).is_err());
     }
 
     #[test]

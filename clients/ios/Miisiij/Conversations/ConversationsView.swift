@@ -565,7 +565,7 @@ private struct ConversationRow: View {
     private var previewLine: String {
         if typing.count == 1 { return "\(typing[0]) is typing." }
         if typing.count > 1 { return "\(typing.count) people are typing." }
-        if conversation.left { return "You are no longer in this conversation." }
+        if conversation.left, !conversation.restored { return "You are no longer in this conversation." }
         let line = MessagePreview.line(for: conversation.last, myUserID: myUserID)
         // In a group, who said it: "Lola: Save me a plate of adobo."
         if conversation.isGroup, let last = conversation.last, !last.mine, !last.isSystem, !last.deleted,

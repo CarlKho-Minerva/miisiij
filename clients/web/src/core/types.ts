@@ -73,6 +73,9 @@ export interface Conversation {
   blocked: string | null;
   /** The other person in a direct conversation is blocked by me. */
   peer_blocked?: boolean;
+  /** Came back from the message backup; read-only (and `left`) until the
+   *  people in it let this device back in. */
+  restored?: boolean;
 }
 
 export interface Contact {
@@ -126,6 +129,39 @@ export interface ServerInfo {
   max_blob_bytes: number;
   calls_enabled: boolean;
   push: { apns: boolean; fcm: boolean };
+  open_signup?: boolean;
+  /** Largest message backup the server keeps; 0 or absent: it keeps none. */
+  max_archive_bytes?: number;
+}
+
+/** `archive.status` and `archive.set_enabled`. */
+export interface ArchiveStatus {
+  enabled: boolean;
+  /** Unix ms of the last successful backup, or null. */
+  last_success: number | null;
+  /** Bytes this device last stored on the server. */
+  size: number;
+  /** The engine's sentence from the last failed attempt, or null. */
+  last_error: string | null;
+  due: boolean;
+  notice: string;
+}
+
+/** `archive.backup_now`. */
+export interface BackupResult {
+  uploaded: boolean;
+  message: string;
+  size: number;
+  conversations: number;
+  messages: number;
+}
+
+/** `archive.restore`. */
+export interface ArchiveRestoreResult {
+  found: boolean;
+  conversations: number;
+  messages: number;
+  already_present: number;
 }
 
 export interface InviteInfo {

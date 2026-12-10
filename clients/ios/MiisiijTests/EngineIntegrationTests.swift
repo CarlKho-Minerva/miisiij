@@ -407,6 +407,104 @@ final class EngineIntegrationTests: XCTestCase {
         let devices = try await hostA1.call("devices.list", as: [DeviceInfo].self)
         XCTAssertFalse(devices.contains { $0.deviceID == approved.deviceID })
     }
+
+    /// Message backup through the app model: refused until there is a kit, on, backed up when due
+    /// and not again, then a new iPhone restores with the kit and gets the messages back in order,
+    /// read-only until the other person lets it in. Then an account without a backup.
+    func testMessageBackupAndRestoreWithTheKit() async throws {
+        let (hostA, _, _) = try newHost("backup-a")
+        let (hostB, _, _) = try newHost("backup-b")
+        let accountA = try await register(hostA, username: Self.username("mira"))
+        let accountB = try await register(hostB, username: Self.username("jun"))
+        let model = await appModel(hostA)
+        XCTAssertEqual(model.phase, .ready)
+        XCTAssertEqual(model.serverInfo?.keepsMessageBackups, true, "the local server keeps backups by default")
+        XCTAssertEqual(model.backupStatus?.enabled, false)
+
+        // A few messages both ways.
+        let conv = try await model.createDirect(userID: accountB.userID)
+        try await model.send(text: "first from mira", to: conv)
+        try await eventually("jun receives", syncing: [hostA, hostB]) {
+            guard let c = try await self.conversation(on: hostB, withPeer: accountA.userID) else { return false }
+            return try await self.messages(hostB, conv: c.id).contains { $0.text == "first from mira" }
+        }
+        let maybeConvB = try await conversation(on: hostB, withPeer: accountA.userID)
+        let convB = try XCTUnwrap(maybeConvB)
+        _ = try await hostB.call("msg.send", ["conv_id": convB.id, "text": "second from jun"], as: SentMessage.self)
+        try await eventually("mira receives", syncing: [hostA, hostB]) {
+            try await self.messages(hostA, conv: conv).contains { $0.text == "second from jun" }
+        }
+        try await model.send(text: "third from mira", to: conv)
+        try await eventually("the third is sent", syncing: [hostA]) {
+            try await self.messages(hostA, conv: conv).contains { $0.text == "third from mira" && $0.state != "sending" }
+        }
+
+        // Not due while off: nothing happens.
+        let offOutcome = await model.backUpIfDue()
+        XCTAssertEqual(offOutcome, .notDue)
+
+        // On before a kit: refused with the engine's sentence.
+        do {
+            try await model.setBackup(on: true)
+            XCTFail("turning backup on without a kit must be refused")
+        } catch let error as EngineError {
+            XCTAssertEqual(error.code, "archive_needs_kit")
+            XCTAssertEqual(error.message, "Make a recovery kit first, so a new phone can open your backup.")
+            let state = BackupScreenState.make(serverInfo: model.serverInfo, status: model.backupStatus, attempt: .enableFailed(error))
+            XCTAssertEqual(state, .needsKit(message: error.message))
+        }
+        let kit = try await hostA.call("recovery.create", as: RecoveryKit.self).kit
+        try await model.setBackup(on: true)
+        XCTAssertEqual(model.backupStatus?.enabled, true)
+        XCTAssertFalse(model.backupStatus?.notice.isEmpty ?? true)
+
+        // Due: one backup. Then not due again.
+        try await eventually("the first backup", timeout: 30) {
+            await model.refreshBackupStatus()
+            if model.backupStatus?.lastSuccess != nil { return true }
+            _ = await model.backUpIfDue()
+            return false
+        }
+        let again = await model.backUpIfDue()
+        XCTAssertEqual(again, .notDue, "backed up a moment ago, so not due")
+        let manual = try await model.backUpNow()
+        XCTAssertEqual(manual.messages, 3)
+        await model.refreshBackupStatus()
+        XCTAssertGreaterThan(model.backupStatus?.size ?? 0, 0)
+
+        // A new iPhone with only the kit.
+        model.sync?.stop()
+        let (hostC, _, _) = try newHost("backup-c")
+        try await hostC.run("recovery.restore", ["server": server, "kit": kit, "device_name": "New iPhone", "revoke_others": true])
+        let restored = try await hostC.call("archive.restore", as: ArchiveRestore.self)
+        XCTAssertTrue(restored.found)
+        XCTAssertEqual(restored.messages, 3)
+        XCTAssertEqual(restored.conversations, 1)
+        let views = try await hostC.call("conv.list", as: [ConversationView].self)
+        let back = try XCTUnwrap(views.first { $0.peer == accountB.userID || $0.members.contains { $0.userID == accountB.userID } })
+        XCTAssertTrue(back.restored)
+        XCTAssertFalse(BlockRules.canSend(in: back))
+        let history = try await messages(hostC, conv: back.id).filter { !$0.isSystem }
+        XCTAssertEqual(history.map(\.text), ["first from mira", "second from jun", "third from mira"], "in order")
+        XCTAssertEqual(history.map(\.mine), [true, false, true], "from the right people")
+        XCTAssertEqual(history[1].sender, accountB.userID)
+        // Twice adds nothing.
+        let second = try await hostC.call("archive.restore", as: ArchiveRestore.self)
+        XCTAssertEqual(second.messages, 0)
+        XCTAssertEqual(second.alreadyPresent, 3)
+        let status = try await hostC.call("archive.status", as: ArchiveStatus.self)
+        XCTAssertTrue(status.enabled, "after a restore, backups are on for this device")
+
+        // An account that never turned backups on: there is nothing to restore.
+        let (hostD, _, _) = try newHost("backup-d")
+        _ = try await register(hostD, username: Self.username("nico"))
+        let kitD = try await hostD.call("recovery.create", as: RecoveryKit.self).kit
+        let (hostE, _, _) = try newHost("backup-e")
+        try await hostE.run("recovery.restore", ["server": server, "kit": kitD, "device_name": "New iPhone"])
+        let nothing = try await hostE.call("archive.restore", as: ArchiveRestore.self)
+        XCTAssertFalse(nothing.found)
+        XCTAssertEqual(BackupWording.restoreResult(nothing).title, "Your account is back")
+    }
 }
 
 /// A local TCP proxy, so a test can cut the app's connection to the server and restore it.

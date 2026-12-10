@@ -181,7 +181,7 @@ final class EngineHost: @unchecked Sendable {
         "contacts.list", "contacts.get", "security.safety_number", "call.get", "call.list", "diag.info",
         "sync.ws", "sync.push", "msg.send", "msg.edit", "msg.delete", "msg.react", "conv.mark_read",
         "conv.set_muted", "conv.set_disappearing", "conv.rename", "security.set_verified",
-        "security.accept_identity_change", "account.set_read_receipts", "devices.rename", "link.cancel",
+        "security.accept_identity_change", "account.set_read_receipts", "devices.rename", "link.cancel", "archive.status", "archive.due",
     ]
 
     static func isInstant(_ method: String) -> Bool {

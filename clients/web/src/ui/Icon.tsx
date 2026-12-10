@@ -30,6 +30,7 @@ const paths: Record<string, string> = {
   edit: "M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4",
   trash: "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13",
   download: "M12 4v11 M7 10l5 5 5-5 M5 20h14",
+  archive: "M3 5h18v4H3z M5 9v10h14V9 M10 13h4",
   play: "M8 5l11 7-11 7z",
   pause: "M7 5h3v14H7z M14 5h3v14h-3z",
   flip: "M4 8h11l-3-3 M20 16H9l3 3 M15 8a5 5 0 014 5 M9 16a5 5 0 01-4-5",

@@ -1,8 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// The first screen without an account: three ways in, and a fourth (start a new family) when the
-/// default server lets people start without an invitation.
+/// The first screen without an account: three ways in, a fourth (start a new family) when the
+/// default server lets people start without an invitation, and a quiet last row for people who run
+/// their own server.
 struct OnboardingView: View {
     @Environment(AppModel.self) private var model
 
@@ -11,6 +12,9 @@ struct OnboardingView: View {
         case invitation
         case linkDevice
         case recovery
+        case ownServer
+        /// Start a new family on a server the person typed (it said its door is open).
+        case newFamilyOn(String)
     }
 
     @State private var path: [Way] = []
@@ -20,12 +24,12 @@ struct OnboardingView: View {
     @State private var door: SignupDoor = .unknown
 
     /// A plain row that reads as a link: the words, a chevron, 52 high.
-    private func textLink(_ title: String, action: @escaping () -> Void) -> some View {
+    private func textLink(_ title: String, quiet: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
                 Text(title)
                     .miiType(.button)
-                    .foregroundStyle(Theme.Ink.primary)
+                    .foregroundStyle(quiet ? Theme.Ink.secondary : Theme.Ink.primary)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
@@ -87,6 +91,8 @@ struct OnboardingView: View {
                         textLink("I already use Miisiij on another device") { path = [.linkDevice] }
                         Hairline()
                         textLink("I have a recovery kit") { path = [.recovery] }
+                        Hairline()
+                        textLink("I run my own server", quiet: true) { path = [.ownServer] }
                     }
                     .padding(.top, 12)
                 }
@@ -104,6 +110,11 @@ struct OnboardingView: View {
                 case .invitation: InvitationOnboardingView()
                 case .linkDevice: LinkDeviceOnboardingView()
                 case .recovery: RecoveryOnboardingView()
+                case .ownServer:
+                    OwnServerOnboardingView(startFamily: { server in path = [.ownServer, .newFamilyOn(server)] },
+                                            useInvitation: { path = [.invitation] })
+                case .newFamilyOn(let server):
+                    NewFamilyOnboardingView(server: server, useInvitation: { path = [.invitation] })
                 }
             }
         }
@@ -659,6 +670,14 @@ private struct LinkDeviceOnboardingView: View {
 private struct RecoveryOnboardingView: View {
     @Environment(AppModel.self) private var model
 
+    /// After the identity is back: bringing back the earlier messages, then what came back.
+    private enum Stage: Equatable {
+        case form
+        case restoringMessages
+        case result(title: String, body: String, failed: Bool)
+    }
+
+    @State private var stage: Stage = .form
     @State private var serverText = ""
     @State private var kit = ""
     @State private var deviceName = ThisDevice.name
@@ -667,9 +686,60 @@ private struct RecoveryOnboardingView: View {
     @State private var error: String?
 
     var body: some View {
+        if stage == .form {
+            form
+        } else {
+            restoreResult
+        }
+    }
+
+    /// What came back from the message backup, shown once before the app opens.
+    private var restoreResult: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                switch stage {
+                case .result(let title, let body, let failed):
+                    Text(title)
+                        .miiType(.screenTitle)
+                        .foregroundStyle(Theme.Ink.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(body)
+                        .font(Theme.Font.body)
+                        .foregroundStyle(Theme.Ink.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if failed {
+                        Button("Try again") { Task { await restoreMessages() } }
+                            .buttonStyle(PillButtonStyle(kind: .secondary, fillsWidth: true))
+                    }
+                    Button("Continue") { Task { await model.finishOnboarding() } }
+                        .buttonStyle(PillButtonStyle(kind: .primary, fillsWidth: true))
+                default:
+                    Text("Bringing back your messages")
+                        .miiType(.screenTitle)
+                        .foregroundStyle(Theme.Ink.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("Please wait")
+                            .font(Theme.Font.secondary)
+                            .foregroundStyle(Theme.Ink.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .miiPage()
+        .navigationTitle("Recovery kit")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
+    }
+
+    private var form: some View {
         MiiForm {
             Section {
-                Explainer("A recovery kit brings back your identity on a new iPhone. Your earlier messages do not come back. Your conversations return one by one as the people in them open Miisiij.")
+                Explainer("A recovery kit brings back your identity on a new iPhone. If you had message backup on, your earlier messages come back too. Your conversations return one by one as the people in them open Miisiij.")
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
             }
@@ -737,9 +807,26 @@ private struct RecoveryOnboardingView: View {
                                                     "kit": kit.trimmingCharacters(in: .whitespacesAndNewlines),
                                                     "device_name": name.isEmpty ? ThisDevice.name : name,
                                                     "revoke_others": revokeOthers])
-            await model.finishOnboarding()
         } catch {
             self.error = error.plainSentence
+            return
+        }
+        // The identity is back. Then the earlier messages, once.
+        await restoreMessages()
+    }
+
+    /// `archive.restore`, once. Its answer may say `pending`; the engine host then schedules the
+    /// one flush the rule asks for.
+    private func restoreMessages() async {
+        stage = .restoringMessages
+        do {
+            let result = try await model.restoreMessageBackup()
+            let words = BackupWording.restoreResult(result)
+            stage = .result(title: words.title, body: words.body, failed: false)
+        } catch {
+            stage = .result(title: "Your account is back",
+                            body: "Your earlier messages could not be brought back. \(BackupWording.sentence(for: error))",
+                            failed: true)
         }
     }
 }

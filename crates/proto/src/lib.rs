@@ -22,6 +22,10 @@ pub mod labels {
     pub const SAFETY_NUMBER: &[u8] = b"miisiij/safety-number/v1";
     pub const LINK: &[u8] = b"miisiij/device-link/v1";
     pub const BACKUP: &[u8] = b"miisiij/account-backup/v1";
+    /// The key that encrypts a person's message archive, derived from the
+    /// account identity key's secret, so every device of the account and a
+    /// device restored with the recovery kit derive the same key.
+    pub const ARCHIVE: &[u8] = b"miisiij/archive-key/v1";
 }
 
 /// serde helper: `Vec<u8>` as base64url (no padding).
@@ -405,6 +409,38 @@ pub struct BlobResp {
     pub expires_at: u64,
 }
 
+/// Answer to `PUT /v1/archive`.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct ArchivePutResp {
+    /// Random tag of the stored copy. A later upload gets a new one, so a
+    /// device can tell whether the copy on the server is still its own.
+    pub version: String,
+    /// Bytes stored.
+    pub size: u64,
+    /// Unix seconds.
+    pub updated_at: u64,
+}
+
+/// Answer to `GET /v1/archive/info`: what the server holds for the
+/// caller's account.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct ArchiveInfo {
+    /// An archive is stored.
+    pub exists: bool,
+    #[serde(default)]
+    pub version: Option<String>,
+    #[serde(default)]
+    pub size: u64,
+    /// Unix seconds.
+    #[serde(default)]
+    pub updated_at: u64,
+    /// A recovery record (`PUT /v1/backup`) is stored for this account, so a
+    /// person who loses every device can get the identity key back and open
+    /// the archive.
+    #[serde(default)]
+    pub recovery: bool,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct CallJoinReq {
     pub group_id: String,
@@ -457,6 +493,11 @@ pub struct ServerInfo {
     /// reads as false, so a client never offers a door that is shut.
     #[serde(default)]
     pub open_signup: bool,
+    /// Largest message archive the server keeps for one account, in bytes.
+    /// 0 means this server keeps no archives (an older server omits the
+    /// field, which reads as 0).
+    #[serde(default)]
+    pub max_archive_bytes: u64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]

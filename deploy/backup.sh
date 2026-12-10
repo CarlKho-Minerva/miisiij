@@ -19,6 +19,7 @@ sqlite3 "$DB" ".backup '$WORK/data/$(basename "$DB")'"
 [ "$(sqlite3 "$WORK/data/$(basename "$DB")" 'PRAGMA integrity_check;')" = "ok" ] || { echo "the copied database failed its integrity check" >&2; exit 70; }
 [ -f "$DATA/secrets.env" ] && cp -p "$DATA/secrets.env" "$WORK/data/"
 [ -d "$DATA/blobs" ] && cp -Rp "$DATA/blobs" "$WORK/data/blobs" && rm -rf "$WORK/data/blobs/tmp"
+[ -d "$DATA/archives" ] && cp -Rp "$DATA/archives" "$WORK/data/archives" && rm -rf "$WORK/data/archives/tmp"
 [ -d "$DATA/diagnostics" ] && cp -Rp "$DATA/diagnostics" "$WORK/data/diagnostics"
 tar -C "$WORK" -cf - data | age -e -r "$TO" -o "$OUT"
 echo "backup written: $OUT ($(wc -c < "$OUT" | tr -d ' ') bytes)"

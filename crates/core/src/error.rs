@@ -19,6 +19,10 @@ pub enum Error {
     Untrusted(String),
     #[error("bad input: {0}")]
     Input(String),
+    /// The engine will not do this, for a reason the person can act on.
+    /// `message` is a plain sentence a host may show as it is.
+    #[error("{message}")]
+    Refused { code: &'static str, message: String },
 }
 
 impl Error {
@@ -31,6 +35,7 @@ impl Error {
             Error::State(_) => "state",
             Error::Untrusted(_) => "untrusted",
             Error::Input(_) => "bad_input",
+            Error::Refused { code, .. } => code,
         }
     }
     pub fn is_network(&self) -> bool {
@@ -58,6 +63,9 @@ impl Error {
     }
     pub(crate) fn crypto(e: impl std::fmt::Debug) -> Self {
         Error::Crypto(format!("{e:?}"))
+    }
+    pub(crate) fn refused(code: &'static str, message: impl Into<String>) -> Self {
+        Error::Refused { code, message: message.into() }
     }
     pub(crate) fn state(s: impl Into<String>) -> Self {
         Error::State(s.into())

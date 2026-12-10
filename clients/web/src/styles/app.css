@@ -726,6 +726,13 @@ button.list-row {
 button.list-row:hover {
   background: color-mix(in srgb, var(--ink) 4%, transparent);
 }
+button.list-row:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+button.list-row:disabled:hover {
+  background: none;
+}
 .section-title {
   font-size: var(--t-secondary);
   color: var(--ink2);

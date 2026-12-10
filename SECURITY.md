@@ -49,12 +49,13 @@ Nothing cryptographic is invented here.
 | Attachment and local-store encryption | chacha20poly1305 0.10 (XChaCha20-Poly1305; STREAM for files) | MIT or Apache-2.0 |
 | Device-link sealing | HPKE (RFC 9180) through OpenMLS's provider: X25519, HKDF-SHA256, ChaCha20-Poly1305 | MIT |
 | Key derivation, hashing | hkdf, sha2 | MIT or Apache-2.0 |
+| Compression of the message backup before it is encrypted | flate2 1.1 with its pure-Rust backend, miniz_oxide 0.9 (raw DEFLATE) | MIT or Apache-2.0; miniz_oxide also Zlib |
 | Call media transport and frame encryption | LiveKit server 1.13 and its client SDKs (WebRTC, AES-GCM frame encryption) | Apache-2.0 |
 | TLS for the engine's own requests | rustls through ureq | MIT, Apache-2.0, ISC |
 
 Ours: the application protocol around these (PROTOCOL.md), which is how
-accounts, device certificates, invitations, delivery, linking and recovery
-fit together. That composition is the part most in need of review.
+accounts, device certificates, invitations, delivery, linking, recovery and
+the message backup fit together. That composition is the part most in need of review.
 
 Signal's own library (libsignal) was considered and not used. It is
 AGPL-licensed, Signal does not support third-party use of it, and it has no

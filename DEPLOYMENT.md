@@ -187,6 +187,7 @@ command again. Leaving one out means its default.
 | `MIISIIJ_MAX_BLOB_BYTES` | 52428800 (50 MB) | Largest single attachment |
 | `MIISIIJ_BLOB_QUOTA_BYTES` | 3221225472 (3 GB) | Total attachment storage. Attachments expire after 30 days |
 | `MIISIIJ_BLOB_QUOTA_PER_USER_BYTES` | 314572800 (300 MB) | The most attachment bytes one account may have stored at a time, so one person cannot fill the shared total. 0 means no per-account limit |
+| `MIISIIJ_ARCHIVE_MAX_BYTES` | 67108864 (64 MiB) | The largest message backup one account may store. Each account that turns backup on keeps one encrypted file of up to this size, never expired, separate from the attachment allowance; plan disk space for accounts times this size at worst. 0 means this server keeps no message backups |
 | `MIISIIJ_TRUSTED_PROXIES` | empty | Extra address ranges (space separated, for example `100.64.0.0/10`) that count as your own proxies, on top of loopback, private and link-local. Only needed if a proxy of yours sits in front of the container outside those ranges |
 | `MIISIIJ_NODE_IP` | discovered by STUN | The public address LiveKit tells devices to send call media to. Set it if the machine cannot reach a public STUN server or has several addresses |
 
@@ -197,7 +198,8 @@ limits above.
 ## The admin page
 
 `https://chat.example.org/admin?token=<admin token>` shows totals only:
-accounts, devices, waiting messages, storage, and whether open sign-up is on.
+accounts, devices, waiting messages, storage, how many accounts keep a
+message backup and their total size, and whether open sign-up is on.
 The token is in the data volume:
 
 ```
@@ -229,7 +231,8 @@ address.
 ## Backups
 
 Everything the server keeps is in the data volume (`miisiij_miisiij-data`):
-the SQLite database, attachments and `secrets.env`. A backup holds
+the SQLite database, attachments, people's encrypted message backups
+(`archives/`) and `secrets.env`. A backup holds
 ciphertext, public keys, usernames and the server's own secrets. It never
 holds message text or anyone's private keys, because the server never has
 them. It is still worth encrypting, because of the usernames and secrets.

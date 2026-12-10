@@ -110,6 +110,8 @@ pub struct HousekeepingReport {
     pub diagnostics: u64,
     pub empty_groups: u64,
     pub signup_counts: u64,
+    /// Archive files no row pointed at (never a current archive).
+    pub archive_orphans: u64,
     pub error: Option<String>,
 }
 
@@ -122,6 +124,9 @@ pub struct Gauges {
     pub mailbox_items: u64,
     pub blobs: u64,
     pub blob_bytes: u64,
+    /// Accounts with a stored message archive, and the bytes they take.
+    pub archives: u64,
+    pub archive_bytes: u64,
     pub diagnostics: u64,
     pub key_packages: u64,
     pub open_invites: u64,
@@ -220,6 +225,8 @@ impl Metrics {
         gauge(&mut o, "miisiij_mailbox_items", "Stored, unacknowledged mailbox items", g.mailbox_items as f64);
         gauge(&mut o, "miisiij_blobs", "Stored blobs", g.blobs as f64);
         gauge(&mut o, "miisiij_blob_bytes", "Bytes of stored blobs", g.blob_bytes as f64);
+        gauge(&mut o, "miisiij_archives", "Accounts with a stored message archive", g.archives as f64);
+        gauge(&mut o, "miisiij_archive_bytes", "Bytes of stored message archives", g.archive_bytes as f64);
         gauge(&mut o, "miisiij_key_packages", "Stored key packages", g.key_packages as f64);
         gauge(&mut o, "miisiij_open_invites", "Invitations still usable", g.open_invites as f64);
         gauge(&mut o, "miisiij_diagnostics_uploads", "Stored client diagnostics uploads", g.diagnostics as f64);

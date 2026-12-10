@@ -200,6 +200,34 @@ enum SignupDoor: Equatable {
     }
 }
 
+// MARK: - A server the person runs
+
+/// What the first screen's "I run my own server" learns from that server's `server.info`.
+enum OwnServerCheck: Equatable {
+    /// The door is open: start a new family there.
+    case open
+    /// It answered, and it takes new people only by invitation.
+    case needsInvitation
+    /// No answer, or not an answer a Miisiij server gives.
+    case unreachable
+
+    static func from(_ answer: Result<ServerInfo, Error>) -> OwnServerCheck {
+        switch answer {
+        case .success(let info): return info.openSignup == true ? .open : .needsInvitation
+        case .failure: return .unreachable
+        }
+    }
+
+    /// The sentence under the address field, for the two outcomes that stay on this screen.
+    var sentence: String? {
+        switch self {
+        case .open: return nil
+        case .needsInvitation: return "This server needs an invitation. Ask someone who uses it to send you one."
+        case .unreachable: return "Miisiij could not reach a Miisiij server at that address. Check the address and your connection, then try again."
+        }
+    }
+}
+
 // MARK: - Calls
 
 enum CallMedia {

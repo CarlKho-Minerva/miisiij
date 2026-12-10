@@ -31,6 +31,7 @@
 		38ACE56FCE01EBD747AB049E /* Surface.swift in Sources */ = {isa = PBXBuildFile; fileRef = D13579FA679607141AABC50C /* Surface.swift */; };
 		3CE8F5499E847184955F32AC /* FloatingCallTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27055D965C30F4CBB1FDF607 /* FloatingCallTile.swift */; };
 		3E213409CCC930AB16373C61 /* CallManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AA35A3797654B45C2BC2C9E /* CallManager.swift */; };
+		49D77E9E9F19CD395680A4EF /* OwnServerOnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 698E339B2F77DF92C7CD9874 /* OwnServerOnboardingView.swift */; };
 		4BB56BED5B740234C8E481F7 /* AudioLabComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A5A6F4703B9243D07E3A799 /* AudioLabComponents.swift */; };
 		4D101EBF7EEEE6310C6A9B3A /* ChatLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B697ECB788CAF9E8DA32223 /* ChatLogicTests.swift */; };
 		4E71F942F5D172BD9E0CD47D /* BlockReportViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B44D91C9C5385C2C6A76771B /* BlockReportViews.swift */; };
@@ -51,6 +52,7 @@
 		78908B4034BA0AEFBC0821D9 /* GroupCodeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD4CD66C378A6BBFC497A330 /* GroupCodeView.swift */; };
 		7933925E88AC649FE05F61C5 /* CallAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D7940C48DB6EE3E91AAE7A2 /* CallAudio.swift */; };
 		7CC0054090D77F98550E4557 /* Composer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4B401F45E0534D90D64F546 /* Composer.swift */; };
+		7DA3476C3A9D3E64C375CC18 /* MessageBackupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B160EFA0D7D724B0E38A18E /* MessageBackupTests.swift */; };
 		81C7D2F432CFC944F7F53EFA /* ChatMediaLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4B062D4F82878FFF412F7BF /* ChatMediaLogic.swift */; };
 		8499A76AF55DA2A02A87C9B4 /* PrivacySettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8695F05AFAB22098F681C803 /* PrivacySettingsViews.swift */; };
 		86C85C74ADFD82A08786EBFE /* FamilyLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9FA01695F90E57A36F2EDA8 /* FamilyLinks.swift */; };
@@ -63,6 +65,8 @@
 		927636E80241ECAAA8979681 /* OnDeviceAssistantKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 426B69B83B28C0A9496886A2 /* OnDeviceAssistantKit.swift */; };
 		991182FDB3278CC009D286FE /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5FF0D4DB73598D415316D67 /* SettingsView.swift */; };
 		A2E8DD5BA1D8AC1620070BAF /* AssistantTranscribe.swift in Sources */ = {isa = PBXBuildFile; fileRef = A557D6D5E5077F89BED103F7 /* AssistantTranscribe.swift */; };
+		A3C0892F25668B8B022F1BB4 /* MessageBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32478886476AAD3FEBB6E85C /* MessageBackup.swift */; };
+		AB0CED8C3343FFAF796E6E0C /* MessageBackupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDC7BA9E30F1AA37BFA732A8 /* MessageBackupView.swift */; };
 		ABB9F2199DF6DFE52EACE6AD /* AttachmentViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57AEEA96008AC6E1EC47C71F /* AttachmentViews.swift */; };
 		AD498217F0D17EAB519713D3 /* FamilyLinksTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A79CCA1EF5D5287B37E61F6 /* FamilyLinksTests.swift */; };
 		AF4C5160385FF40F48F7DA4B /* CallDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 433852A9DC3BD125CFC78511 /* CallDiagnostics.swift */; };
@@ -80,6 +84,7 @@
 		C80A7837BE56F48B7E19B2E2 /* CallOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BFD119611C737E956A3BA9C /* CallOverlay.swift */; };
 		CA3EC0C437F3DCC6B2987560 /* CallScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14748BEE507E017A9D781AA3 /* CallScreen.swift */; };
 		CA89F1AD403D1579BD8FB544 /* BlockAndReportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6301184DE8118B0BE70AB22D /* BlockAndReportTests.swift */; };
+		CB25BD00182A4FC03D1EE72E /* OwnServerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79E80F2361C2E2197BFF3A88 /* OwnServerTests.swift */; };
 		CB9F4ACC5084A14FFB1795D3 /* AudioProfiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = B08A3F85976A5728571E6098 /* AudioProfiles.swift */; };
 		CD2E83BE91403B9A28423168 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF560CE4F0349240454135E6 /* AppModel.swift */; };
 		D070EC092938CC418E764A4E /* VoiceProtectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C90DB54D02B921D71CEAFEF /* VoiceProtectionTests.swift */; };
@@ -132,6 +137,7 @@
 		28EB84028DA2565B4C9D883E /* ConversationInfoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationInfoView.swift; sourceTree = "<group>"; };
 		2D2AD4D5B42F7F7A0410A434 /* Wordmark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wordmark.swift; sourceTree = "<group>"; };
 		31717F1F52857E7E70D3F19B /* CallLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallLogic.swift; sourceTree = "<group>"; };
+		32478886476AAD3FEBB6E85C /* MessageBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageBackup.swift; sourceTree = "<group>"; };
 		32905575D7DAAD149E38478A /* AudioLabDetailsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioLabDetailsView.swift; sourceTree = "<group>"; };
 		3B697ECB788CAF9E8DA32223 /* ChatLogicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatLogicTests.swift; sourceTree = "<group>"; };
 		3C90DB54D02B921D71CEAFEF /* VoiceProtectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceProtectionTests.swift; sourceTree = "<group>"; };
@@ -148,9 +154,12 @@
 		5C70AA20113CC765FF6E1F15 /* AudioSessionWorker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSessionWorker.swift; sourceTree = "<group>"; };
 		6301184DE8118B0BE70AB22D /* BlockAndReportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlockAndReportTests.swift; sourceTree = "<group>"; };
 		672F9F59D0BF1C0C4452E094 /* OnboardingWalkthroughUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingWalkthroughUITests.swift; sourceTree = "<group>"; };
+		698E339B2F77DF92C7CD9874 /* OwnServerOnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwnServerOnboardingView.swift; sourceTree = "<group>"; };
 		69BEBEEDE6AC56F5BAE9D407 /* MessageNotifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageNotifier.swift; sourceTree = "<group>"; };
 		6A6F75E4BF7EBA360EFEE696 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		6B160EFA0D7D724B0E38A18E /* MessageBackupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageBackupTests.swift; sourceTree = "<group>"; };
 		7567D4EE1F76DADAE7C3FC0F /* ScreenComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenComponents.swift; sourceTree = "<group>"; };
+		79E80F2361C2E2197BFF3A88 /* OwnServerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwnServerTests.swift; sourceTree = "<group>"; };
 		7BFD119611C737E956A3BA9C /* CallOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallOverlay.swift; sourceTree = "<group>"; };
 		7D7940C48DB6EE3E91AAE7A2 /* CallAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallAudio.swift; sourceTree = "<group>"; };
 		82630B6CB40B79E1A90745EC /* AudioRouteManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioRouteManager.swift; sourceTree = "<group>"; };
@@ -208,6 +217,7 @@
 		FA7628D8DDDE4BA5FEC0C451 /* EngineTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineTypes.swift; sourceTree = "<group>"; };
 		FD1574DDA22DCB75F39DF043 /* ConnectionHealth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionHealth.swift; sourceTree = "<group>"; };
 		FD4CD66C378A6BBFC497A330 /* GroupCodeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupCodeView.swift; sourceTree = "<group>"; };
+		FDC7BA9E30F1AA37BFA732A8 /* MessageBackupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageBackupView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -238,6 +248,7 @@
 			children = (
 				0536758C307B226778B417F5 /* NewFamilyOnboardingView.swift */,
 				6A6F75E4BF7EBA360EFEE696 /* OnboardingView.swift */,
+				698E339B2F77DF92C7CD9874 /* OwnServerOnboardingView.swift */,
 				7567D4EE1F76DADAE7C3FC0F /* ScreenComponents.swift */,
 			);
 			path = Onboarding;
@@ -262,7 +273,9 @@
 				97CA3BFDF6B51C65720639AA /* ChatViewLogicTests.swift */,
 				14BC0AB93249BCF42C4E6041 /* EngineIntegrationTests.swift */,
 				4A79CCA1EF5D5287B37E61F6 /* FamilyLinksTests.swift */,
+				6B160EFA0D7D724B0E38A18E /* MessageBackupTests.swift */,
 				E80C8EABEE9929A5C7A8A514 /* OpenSignupTests.swift */,
+				79E80F2361C2E2197BFF3A88 /* OwnServerTests.swift */,
 				3C90DB54D02B921D71CEAFEF /* VoiceProtectionTests.swift */,
 			);
 			path = MiisiijTests;
@@ -310,6 +323,7 @@
 			children = (
 				B44D91C9C5385C2C6A76771B /* BlockReportViews.swift */,
 				CC34E5BA416E4DA20FAF6A71 /* LinkedDevicesView.swift */,
+				FDC7BA9E30F1AA37BFA732A8 /* MessageBackupView.swift */,
 				8695F05AFAB22098F681C803 /* PrivacySettingsViews.swift */,
 				F5FF0D4DB73598D415316D67 /* SettingsView.swift */,
 			);
@@ -466,6 +480,7 @@
 				989620927D111BD786E012C6 /* BlockAndReport.swift */,
 				9FB9A99AD2886A56CDBED624 /* ChatLogic.swift */,
 				D9FA01695F90E57A36F2EDA8 /* FamilyLinks.swift */,
+				32478886476AAD3FEBB6E85C /* MessageBackup.swift */,
 				69BEBEEDE6AC56F5BAE9D407 /* MessageNotifier.swift */,
 			);
 			path = Model;
@@ -686,12 +701,15 @@
 				14E78B9E719B8561F8197D1A /* LevelMeter.swift in Sources */,
 				63614066BDE4B6AAE66DC9B7 /* LinkedDevicesView.swift in Sources */,
 				8D2081406D1BB8E7FE1B64E0 /* MediaPickers.swift in Sources */,
+				A3C0892F25668B8B022F1BB4 /* MessageBackup.swift in Sources */,
+				AB0CED8C3343FFAF796E6E0C /* MessageBackupView.swift in Sources */,
 				57F9BD3C27D12B71B297DC41 /* MessageNotifier.swift in Sources */,
 				FEC5E8DE9CFF57D95772EAB8 /* MiisiijApp.swift in Sources */,
 				FD4BB8394A72D3E4D9581237 /* NewConversationSheets.swift in Sources */,
 				10AD88ECD1B9AAA5BA6F2122 /* NewFamilyOnboardingView.swift in Sources */,
 				927636E80241ECAAA8979681 /* OnDeviceAssistantKit.swift in Sources */,
 				70F80BB649975C21F3E35FA2 /* OnboardingView.swift in Sources */,
+				49D77E9E9F19CD395680A4EF /* OwnServerOnboardingView.swift in Sources */,
 				8499A76AF55DA2A02A87C9B4 /* PrivacySettingsViews.swift in Sources */,
 				F5897EA229500C8FC78DD3FB /* RootView.swift in Sources */,
 				F1CB661404B0176703A7E8A2 /* RouteExplainer.swift in Sources */,
@@ -729,7 +747,9 @@
 				0F95369C093B17B861E9EFEC /* ChatViewLogicTests.swift in Sources */,
 				01C3B21FDF1548D8C083BF69 /* EngineIntegrationTests.swift in Sources */,
 				AD498217F0D17EAB519713D3 /* FamilyLinksTests.swift in Sources */,
+				7DA3476C3A9D3E64C375CC18 /* MessageBackupTests.swift in Sources */,
 				0045EC6EB3191BFD63CB42D2 /* OpenSignupTests.swift in Sources */,
+				CB25BD00182A4FC03D1EE72E /* OwnServerTests.swift in Sources */,
 				D070EC092938CC418E764A4E /* VoiceProtectionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -774,7 +794,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Miisiij/Miisiij.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Miisiij/Info.plist;
@@ -782,7 +802,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.themildlyusefulcompany.miisiij;
 				PRODUCT_NAME = Miisiij;
 				SDKROOT = iphoneos;
@@ -923,7 +943,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Miisiij/Miisiij.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Miisiij/Info.plist;
@@ -931,7 +951,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.themildlyusefulcompany.miisiij;
 				PRODUCT_NAME = Miisiij;
 				SDKROOT = iphoneos;

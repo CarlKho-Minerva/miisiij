@@ -326,7 +326,10 @@ async fn a_database_from_the_first_schema_upgrades_in_place() {
     let api = Api::new(&s.base_url);
     {
         let conn = db(&s);
-        assert_eq!(miisiij_server::db::schema_version(&conn).unwrap(), 2);
+        // Step 2 (open sign-up) and step 3 (message archives) both ran.
+        assert_eq!(miisiij_server::db::schema_version(&conn).unwrap(), 3);
+        let archives: i64 = conn.query_row("SELECT COUNT(*) FROM archives", [], |r| r.get(0)).unwrap();
+        assert_eq!(archives, 0);
         let uploader: Option<String> =
             conn.query_row("SELECT uploader FROM blobs", [], |r| r.get(0)).unwrap();
         assert!(uploader.is_none(), "old blobs count for nobody");

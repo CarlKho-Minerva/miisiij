@@ -72,6 +72,7 @@ enum DebugLaunch {
         case "assistants": router.open(.settings); router.open(.assistants)
         case "profile": router.open(.settings); router.open(.profile)
         case "recovery": router.open(.settings); router.open(.privacy); router.open(.recoveryKit)
+        case "backup": router.open(.settings); router.open(.messageBackup)
         case let value? where value.hasPrefix("chat"):
             await model.refreshConversations()
             if let first = model.conversations.first { router.open(.conversation(first.id)) }
