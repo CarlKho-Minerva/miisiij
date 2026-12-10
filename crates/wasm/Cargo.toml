@@ -1,0 +1,16 @@
+[package]
+name = "miisiij-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Browser binding for the Miisiij engine. Runs inside a Web Worker."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+miisiij-core = { path = "../core", default-features = false, features = ["web"] }
+wasm-bindgen = "0.2"
+js-sys = "0.3"
+console_error_panic_hook = "0.1"

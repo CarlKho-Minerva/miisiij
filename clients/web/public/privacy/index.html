@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Privacy · miisiij</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<style>
+:root{--page:#FBF8F3;--surface:#F1EBE2;--ink:#26201C;--ink2:#6B6058;--hairline:#E7DFD3;--link:#A85A40;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--page:#171411;--surface:#221D19;--ink:#F5EFE7;--ink2:#B3A89C;--hairline:#2E2823;--link:#C9785C;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:680px;margin:0 auto;padding:28px 20px 72px}
+.mark{display:inline-flex;align-items:center;gap:10px;font-weight:500;font-size:22px;letter-spacing:-0.02em;text-decoration:none;color:var(--ink)}
+.mark svg{width:30px;height:30px;border-radius:8px}
+h1{font-size:40px;font-weight:500;letter-spacing:-0.03em;line-height:1.05;margin:36px 0 12px}
+h2{font-size:22px;font-weight:600;letter-spacing:-0.015em;line-height:1.2;margin:40px 0 8px}
+h3{font-size:17px;font-weight:600;margin:24px 0 6px}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+a{color:var(--link)}
+code{font:15px ui-monospace,"SF Mono",Menlo,monospace;background:var(--surface);border-radius:6px;padding:1px 5px}
+.lead{color:var(--ink2);font-size:19px;line-height:1.45}
+footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--hairline);color:var(--ink2);font-size:15px}
+</style>
+</head>
+<body>
+<main>
+<a class="mark" href="/"><svg viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" fill="#A85A40"/><g fill="#FBF8F3"><circle cx="389.6" cy="286.4" r="81.6"/><rect x="308" y="416" width="163.2" height="403.2" rx="81.6"/><circle cx="634.4" cy="347.6" r="81.6"/><rect x="552.8" y="477.2" width="163.2" height="342" rx="81.6"/></g></svg>miisiij</a>
+<h1>Miisiij privacy disclosure</h1>
+<p>Miisiij is a private messenger run on a server its owner controls. This page says, in plain words, what is kept where and who can see it. The technical detail is in THREAT_MODEL.md.</p>
+<h2>The short version</h2>
+<p>Your messages, photos, voice messages and calls are encrypted on your device and can only be opened on the devices of the people you sent them to. The server passes them along without being able to read them. That includes the person who runs the server.</p>
+<p>Miisiij has not been checked by an independent security reviewer. Until it has, treat it as careful work that is unproven, not as a guarantee.</p>
+<h2>What stays on your device</h2>
+<ul><li>Everything you send and receive, in a store that is encrypted on disk. The key to it is in your phone's keychain. In a browser, it is kept by the browser, which is weaker.</li><li>Your identity key and your conversation keys.</li><li>Names you give your devices, which contacts you have verified, what you have read, which conversations you muted. These sync between your own devices through an encrypted conversation that only your devices are in.</li><li>Search. It runs on your device over messages already decrypted there. The words you search for never leave it.</li><li>Call diagnostics: numbers about connection quality and audio devices. No sound, no pictures, no message text, no names. They stay on your device unless you preview a report and choose to send it.</li></ul>
+<h2>What the server holds</h2>
+<ul><li>Your username and display name.</li><li>Your public identity key and one certificate per device.</li><li>Encrypted messages waiting for a device that is offline, for up to 30 days, deleted as soon as that device confirms it has them.</li><li>Encrypted attachments, for up to 30 days.</li><li>A list of which devices belong to which conversation, so it knows where to deliver. It does not know a conversation's name or anything said in it.</li><li>Your recovery data, if you created a recovery kit. It is encrypted with a key that exists only in the kit you wrote down.</li><li>A push token for your phone, so it can be woken. The wake-up carries no message and no name.</li><li>A diagnostics report, only if you sent one. Kept 14 days. You can delete yours from the app.</li></ul>
+<h2>What the server can see but does not keep</h2>
+<ul><li>That a message of roughly a certain size went from one device to a conversation at a certain time.</li><li>That a call is in progress in a conversation, and which devices joined.</li><li>Your network address, as any server you connect to can.</li></ul>
+<p>Request logs record the kind of request, the result and how long it took. They do not record who made it, the address path with any name in it, or any content.</p>
+<h2>What Miisiij does not do</h2>
+<ul><li>No advertising, no tracking, no usage analytics, no &quot;engagement&quot; numbers.</li><li>No phone number is needed and no address book is uploaded. People find each other by username or by invitation link.</li><li>No message, attachment, call, or search is processed by an AI service. The app works with no AI at all. The optional assistant features are off until you turn one on, run only when you press the button, and show you exactly what would leave your device and where it would go before each use.</li></ul>
+<h2>What others can still learn</h2>
+<ul><li>Apple or Google learn that your phone received a wake-up, and when. They do not learn from whom or what it said.</li><li>The company hosting the server, and networks in between, can see that your device talks to this server, and how much.</li><li>Anyone you send something to can keep it, copy it or show it to others. Disappearing messages remove them from honest apps; they cannot prevent a screenshot.</li></ul>
+<h2>Your controls</h2>
+<ul><li>Turn read receipts off in Privacy and security.</li><li>Compare safety numbers with someone to be sure nobody is in between.</li><li>See and remove your linked devices.</li><li>Sign out wipes a device. Delete account removes your account, devices, waiting messages, recovery data and push tokens from the server. Messages already delivered to other people stay on their devices.</li></ul>
+<h2>The web version</h2>
+<p>A website is only as trustworthy as the server that delivers it each time you open it. If the server were taken over, it could deliver a version that copies your keys. The installed phone and desktop apps do not have this weakness. Use the web version on a computer you trust, and prefer the installed apps.</p>
+<footer><a href="/privacy/">Privacy</a> · <a href="/support/">Support</a></footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,20 @@
+[package]
+name = "miisiij-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Swift and Kotlin bindings for the Miisiij engine (UniFFI)."
+
+[lib]
+name = "miisiij_ffi"
+crate-type = ["staticlib", "cdylib", "lib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bindgen.rs"
+
+[dependencies]
+miisiij-core = { path = "../core" }
+uniffi = { version = "0.33", features = ["cli"] }
+thiserror.workspace = true

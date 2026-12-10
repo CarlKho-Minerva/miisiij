@@ -1,0 +1,15 @@
+{
+  "name": "miisiij-desktop",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "version": "0.1.0",
+  "scripts": {
+    "web": "npm --prefix ../web run build",
+    "icons": "tauri icon ../web/public/icon-512.png",
+    "build": "npm run web && tauri build --debug --bundles app",
+    "dev": "npm run web && tauri dev"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}

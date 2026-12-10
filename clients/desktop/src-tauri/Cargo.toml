@@ -1,0 +1,15 @@
+[package]
+name = "miisiij-desktop"
+version = "0.1.0"
+description = "Miisiij for the desktop: the web client, bundled, in the system web view"
+edition = "2021"
+license = "AGPL-3.0-only"
+
+# Not part of the repository's engine workspace.
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }

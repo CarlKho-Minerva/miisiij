@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>Miisiij</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.themildlyusefulcompany.miisiij.invite</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>miisiij</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Miisiij uses the camera during video calls you start or accept, when you take a photo or video to send, and to scan a family code or the code of a device you are adding to your account.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Miisiij may connect directly to the person you are calling when you are both on the same network, which makes calls clearer and more reliable.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Miisiij uses the microphone so the people you call can hear you, to record voice messages you choose to send, and so the Audio Lab can show whether your microphone is working. The Audio Lab test recording stays on this phone and is discarded right after it plays back.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Miisiij saves a photo or video to your library only when you choose Save.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Only if you turn on the transcription assistant: Miisiij turns a voice message you choose into text, on this iPhone. The audio is not sent to Apple.</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>voip</string>
+	</array>
+	<key>UIDesignRequiresCompatibility</key>
+	<true/>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>arm64</string>
+	</array>
+	<key>UIRequiresFullScreen</key>
+	<true/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+</dict>
+</plist>

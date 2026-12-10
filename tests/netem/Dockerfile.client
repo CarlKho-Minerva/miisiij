@@ -1,0 +1,7 @@
+FROM mcr.microsoft.com/playwright:v1.65.2-noble
+RUN apt-get update && apt-get install -y --no-install-recommends iproute2 iptables && rm -rf /var/lib/apt/lists/*
+WORKDIR /lab
+RUN npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1.65.2 >/dev/null
+COPY browser-server.json /lab/browser-server.json
+# A browser that the test runner on the host drives over a WebSocket.
+CMD ["npx", "playwright", "launch-server", "--browser", "chromium", "--config", "/lab/browser-server.json"]

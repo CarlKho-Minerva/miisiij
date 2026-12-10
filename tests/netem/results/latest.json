@@ -1,0 +1,273 @@
+{
+  "ran_at": "2026-12-10T02:20:11.666Z",
+  "environment": "Three Linux containers on one private bridge network inside a virtual machine on an Apple Silicon Mac: the Miisiij server image (relay, LiveKit 1.13, Caddy) and two headless Chromium browsers with synthetic camera and microphone. Links shaped with tc netem and iptables.",
+  "results": [
+    {
+      "name": "low_bandwidth",
+      "about": "Bob has 250 kbit/s each way, with an ordinary router queue",
+      "ok": true,
+      "notes": [],
+      "accept_to_hearing_ms": {
+        "alice": 1901,
+        "bob": 1516
+      },
+      "setup_reported_by_client": {
+        "connectMs": 1147,
+        "firstAudioMs": 1214,
+        "firstVideoMs": 1267
+      },
+      "e2ee": {
+        "alice": true,
+        "bob": true
+      },
+      "still_in_call": {
+        "alice": true,
+        "bob": true
+      },
+      "audio_flowing_at_end": {
+        "alice": true,
+        "bob": true
+      },
+      "longest_audio_gap_ms": {
+        "alice": 523,
+        "bob": 486
+      },
+      "reconnects": {
+        "alice": 0,
+        "bob": 0
+      },
+      "alice": {
+        "samples": 132,
+        "rtt_ms": 1,
+        "jitter_ms": 15,
+        "loss_in_pct": 0,
+        "concealed_pct_mean": 0,
+        "concealed_pct_worst": 0,
+        "audio_in_kbps": 36,
+        "video_in_kbps": 134.3,
+        "video_in_first": "320x180@20",
+        "video_in_smallest": "320x180@20",
+        "video_in_last": "320x180@20",
+        "freezes": 0,
+        "freeze_secs": 0,
+        "route": {
+          "local": "host",
+          "remote": "host",
+          "protocol": "udp",
+          "relayProtocol": null
+        }
+      },
+      "bob": {
+        "samples": 132,
+        "rtt_ms": 105,
+        "jitter_ms": 14,
+        "loss_in_pct": 0,
+        "concealed_pct_mean": 0,
+        "concealed_pct_worst": 0,
+        "audio_in_kbps": 36.1,
+        "video_in_kbps": 101.6,
+        "video_in_first": "320x180@5",
+        "video_in_smallest": "320x180@5",
+        "video_in_last": "640x360@6",
+        "freezes": 0,
+        "freeze_secs": 0,
+        "route": {
+          "local": "host",
+          "remote": "host",
+          "protocol": "udp",
+          "relayProtocol": null
+        }
+      },
+      "messages_shown": {
+        "alice": [],
+        "bob": [
+          "Weak network. Video reduced. Voice quality protected.",
+          "The network is better. Video is back to full quality."
+        ]
+      },
+      "voice_protected": {
+        "alice": true,
+        "bob": true
+      },
+      "survived": true
+    },
+    {
+      "name": "low_bandwidth_deep_queue",
+      "about": "Bob has 250 kbit/s each way behind a very deep buffer, as on congested mobile data",
+      "ok": true,
+      "notes": [],
+      "accept_to_hearing_ms": {
+        "alice": 1855,
+        "bob": 1649
+      },
+      "setup_reported_by_client": {
+        "connectMs": 1134,
+        "firstAudioMs": 1242,
+        "firstVideoMs": 1293
+      },
+      "e2ee": {
+        "alice": true,
+        "bob": true
+      },
+      "still_in_call": {
+        "alice": true,
+        "bob": true
+      },
+      "audio_flowing_at_end": {
+        "alice": true,
+        "bob": true
+      },
+      "longest_audio_gap_ms": {
+        "alice": 743,
+        "bob": 743
+      },
+      "reconnects": {
+        "alice": 0,
+        "bob": 0
+      },
+      "alice": {
+        "samples": 132,
+        "rtt_ms": 1,
+        "jitter_ms": 1,
+        "loss_in_pct": 0,
+        "concealed_pct_mean": 0,
+        "concealed_pct_worst": 0,
+        "audio_in_kbps": 30.1,
+        "video_in_kbps": 0,
+        "video_in_first": "320x180@0",
+        "video_in_smallest": "320x180@0",
+        "video_in_last": "320x180@0",
+        "freezes": 0,
+        "freeze_secs": 0,
+        "route": {
+          "local": "host",
+          "remote": "host",
+          "protocol": "udp",
+          "relayProtocol": null
+        }
+      },
+      "bob": {
+        "samples": 132,
+        "rtt_ms": 72,
+        "jitter_ms": 1,
+        "loss_in_pct": 0,
+        "concealed_pct_mean": 2.73,
+        "concealed_pct_worst": 78.43,
+        "audio_in_kbps": 35.9,
+        "video_in_kbps": 0,
+        "video_in_first": "640x360@11",
+        "video_in_smallest": "320x180@12",
+        "video_in_last": "320x180@0",
+        "freezes": 0,
+        "freeze_secs": 0,
+        "route": {
+          "local": "host",
+          "remote": "host",
+          "protocol": "udp",
+          "relayProtocol": null
+        }
+      },
+      "messages_shown": {
+        "alice": [],
+        "bob": [
+          "Weak network. Video reduced. Voice quality protected.",
+          "Weak network. Video paused to keep your voice clear."
+        ]
+      },
+      "voice_protected": {
+        "alice": true,
+        "bob": true
+      },
+      "survived": true
+    },
+    {
+      "name": "high_latency_jitter",
+      "about": "Bob 300 ms each way with 80 ms jitter",
+      "ok": true,
+      "notes": [],
+      "accept_to_hearing_ms": {
+        "alice": 6470,
+        "bob": 5790
+      },
+      "setup_reported_by_client": {
+        "connectMs": 5006,
+        "firstAudioMs": 5427,
+        "firstVideoMs": 5532
+      },
+      "e2ee": {
+        "alice": true,
+        "bob": true
+      },
+      "still_in_call": {
+        "alice": true,
+        "bob": true
+      },
+      "audio_flowing_at_end": {
+        "alice": true,
+        "bob": true
+      },
+      "longest_audio_gap_ms": {
+        "alice": 300,
+        "bob": 300
+      },
+      "reconnects": {
+        "alice": 0,
+        "bob": 0
+      },
+      "alice": {
+        "samples": 76,
+        "rtt_ms": 1,
+        "jitter_ms": 43,
+        "loss_in_pct": 2.34,
+        "concealed_pct_mean": 0.16,
+        "concealed_pct_worst": 1.5,
+        "audio_in_kbps": 31.7,
+        "video_in_kbps": 25.8,
+        "video_in_first": "320x180@10",
+        "video_in_smallest": "320x180@10",
+        "video_in_last": "320x180@0",
+        "freezes": 2,
+        "freeze_secs": 2.62,
+        "route": {
+          "local": "host",
+          "remote": "host",
+          "protocol": "udp",
+          "relayProtocol": null
+        }
+      },
+      "bob": {
+        "samples": 76,
+        "rtt_ms": 531,
+        "jitter_ms": 48,
+        "loss_in_pct": 2.25,
+        "concealed_pct_mean": 0.12,
+        "concealed_pct_worst": 3.03,
+        "audio_in_kbps": 37,
+        "video_in_kbps": 216.9,
+        "video_in_first": "640x360@14",
+        "video_in_smallest": "320x180@14",
+        "video_in_last": "320x180@0",
+        "freezes": 3,
+        "freeze_secs": 0.92,
+        "route": {
+          "local": "host",
+          "remote": "host",
+          "protocol": "udp",
+          "relayProtocol": null
+        }
+      },
+      "messages_shown": {
+        "alice": [],
+        "bob": [
+          "Weak network. Video reduced. Voice quality protected.",
+          "Weak network. Video paused to keep your voice clear."
+        ]
+      },
+      "voice_protected": {
+        "alice": true,
+        "bob": true
+      },
+      "survived": true
+    }
+  ]
+}

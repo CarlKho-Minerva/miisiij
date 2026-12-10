@@ -1,0 +1,13 @@
+{
+  "port": 9321,
+  "host": "0.0.0.0",
+  "wsPath": "/lab",
+  "headless": true,
+  "args": [
+    "--use-fake-device-for-media-stream",
+    "--use-fake-ui-for-media-stream",
+    "--ignore-certificate-errors",
+    "--autoplay-policy=no-user-gesture-required",
+    "--no-sandbox"
+  ]
+}

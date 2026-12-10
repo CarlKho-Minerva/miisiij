@@ -1,0 +1,14 @@
+target
+target-*
+.git
+.dev-data-*
+**/node_modules
+**/dist
+**/build
+clients/ios
+clients/desktop
+clients/web/test-results
+clients/web/playwright-report
+clients/web/src/core/pkg
+*.tar.age
+*.key

@@ -1,0 +1,5 @@
+node_modules
+dist
+dist-no-extensions
+test-results/*.webm
+playwright-report

@@ -1,0 +1,38 @@
+[package]
+name = "miisiij-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Miisiij client engine: identity, MLS sessions, messaging state, attachment encryption. No UI, no async runtime."
+
+[features]
+default = ["native"]
+# Blocking HTTP transport and file-backed store for iOS, Android, desktop and tests.
+native = ["dep:ureq"]
+# Browser build: randomness and time come from JavaScript.
+web = ["openmls/js", "getrandom/js"]
+
+[dependencies]
+miisiij-proto = { path = "../proto" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+base64.workspace = true
+hex.workspace = true
+openmls = "0.9.2"
+openmls_rust_crypto = "0.6.0"
+openmls_basic_credential = "0.6.0"
+openmls_traits = "0.6.0"
+ed25519-dalek = "2"
+sha2 = "0.10"
+hkdf = "0.12"
+chacha20poly1305 = { version = "0.10", features = ["stream"] }
+getrandom = "0.2"
+zeroize = "1"
+ureq = { version = "2", optional = true }
+
+[dev-dependencies]
+miisiij-server = { path = "../server" }
+tungstenite = "0.29"
+base64.workspace = true

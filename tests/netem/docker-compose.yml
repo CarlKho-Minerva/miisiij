@@ -1,0 +1,53 @@
+# An isolated lab for bad-network call tests. Three containers on a private
+# bridge network: the real Miisiij server image (relay, LiveKit, proxy) and
+# two browsers. Nothing here is reachable from outside the machine except
+# the two browser-control ports on 127.0.0.1.
+#
+# Linux `tc netem` and `iptables` inside the containers shape each link, so
+# the host's own network is never touched.
+name: miisiij-netem
+services:
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    environment:
+      MIISIIJ_PUBLIC_HOST: "server:8443"
+      MIISIIJ_SITE_ADDRESS: "server:8443"
+      MIISIIJ_CADDY_TLS: "tls internal"
+      MIISIIJ_NODE_IP: 172.31.77.10
+      MIISIIJ_DATA_DIR: /data
+    cap_add: [NET_ADMIN]
+    networks:
+      lab:
+        ipv4_address: 172.31.77.10
+  alice:
+    build:
+      context: .
+      dockerfile: Dockerfile.client
+    cap_add: [NET_ADMIN]
+    shm_size: 1g
+    ports: ["127.0.0.1:9321:9321"]
+    networks:
+      ctl: {}
+      lab:
+        ipv4_address: 172.31.77.21
+  bob:
+    build:
+      context: .
+      dockerfile: Dockerfile.client
+    cap_add: [NET_ADMIN]
+    shm_size: 1g
+    ports: ["127.0.0.1:9322:9321"]
+    networks:
+      ctl: {}
+      lab:
+        ipv4_address: 172.31.77.22
+networks:
+  # The test runner talks to the browsers over `ctl`. Calls and messages go
+  # over `lab`, which is the only network that gets shaped, cut or moved.
+  ctl: {}
+  lab:
+    ipam:
+      config:
+        - subnet: 172.31.77.0/24

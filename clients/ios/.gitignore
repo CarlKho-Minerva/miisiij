@@ -1,0 +1,8 @@
+# Build output from `xcodebuild -derivedDataPath build`
+build/
+# Per-user Xcode state
+xcuserdata/
+*.xcuserstate
+
+# Extra derived-data folders used during development and checks
+build-*/

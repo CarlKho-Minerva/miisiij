@@ -1,0 +1,157 @@
+# XcodeGen spec for the Miisiij iOS app.
+# Generate the project with:  /opt/homebrew/bin/xcodegen generate
+# The generated Miisiij.xcodeproj is a build product of this file; edit this file, not the project.
+#
+# Export compliance: Miisiij/Info.plist deliberately has NO ITSAppUsesNonExemptEncryption key and
+# no ITSEncryptionExportComplianceCode. Miisiij does use encryption beyond what iOS provides
+# (MLS, XChaCha20-Poly1305, Ed25519, call frame encryption), all industry-standard algorithms.
+# Under Apple's rules such an app needs export-compliance documentation only if it is offered in
+# France; Miisiij is offered only in the United States, South Korea and the Philippines, so no
+# document and no code exist. With the key set to true, App Store Connect's upload check demands a
+# code (error 90592, 2026-12-09). With the key absent, App Store Connect asks the encryption
+# questions for each build on the site, and they are answered there: uses encryption, yes;
+# standard algorithms in addition to the operating system's; not available in France.
+# Do not set the key to false: that would be untrue.
+#
+# Push: Miisiij/Miisiij.entitlements carries aps-environment (development) for VoIP pushes.
+# Automatic signing rewrites it to production for an App Store export.
+# Universal links: both entitlements files carry applinks:miisiij.carl.selfhost.imbue.com
+# (the server's apple-app-site-association covers /i/*).
+# To build without it (if signing refuses the push capability), pass
+#   CODE_SIGN_ENTITLEMENTS=Miisiij/Miisiij-NoPush.entitlements
+# on the xcodebuild command line.
+#
+# App Transport Security: Info.plist allows HTTPS only. Debug builds alone get
+# NSAllowsLocalNetworking added to the built Info.plist by the "Debug: allow local networking"
+# script phase, so the development server on 127.0.0.1 works. Release builds never get it.
+#
+# Liquid Glass: Miisiij/Info.plist sets UIDesignRequiresCompatibility to true, so iOS 26 draws the
+# system bars, switches, menus, sheets and alerts in the flat pre-glass style that matches the flat
+# design (design/tokens.md). Apple described this key as temporary: a later SDK may ignore it. No
+# screen may depend on it for its look; every system bar, sheet, menu, alert and switch must look
+# acceptable with the key and without it. The app's own surfaces never use glass either way.
+#
+# Assistants: Miisiij/Assistants holds the optional on-device assistants (every file there is named
+# Assistant*.swift). The app builds and runs with that folder excluded:
+#   xcodebuild ... EXCLUDED_SOURCE_FILE_NAMES='Assistant*.swift' SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG
+# The only reference from the rest of the app is behind `#if MIISIIJ_ASSISTANTS`.
+
+name: Miisiij
+options:
+  bundleIdPrefix: com.themildlyusefulcompany
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+packages:
+  MiisiijCore:
+    path: MiisiijCore
+  LiveKit:
+    url: https://github.com/livekit/client-sdk-swift
+    exactVersion: 2.21.0
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    DEVELOPMENT_TEAM: S35G9CF8LF
+    CODE_SIGN_STYLE: Automatic
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+    # MiisiijFFI.xcframework's simulator slice is arm64 only.
+    "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+
+targets:
+  Miisiij:
+    type: application
+    platform: iOS
+    sources:
+      - path: Miisiij
+        excludes:
+          - "Miisiij.entitlements"
+          - "Miisiij-NoPush.entitlements"
+    dependencies:
+      - package: MiisiijCore
+        product: MiisiijCore
+      - package: LiveKit
+        product: LiveKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.themildlyusefulcompany.miisiij
+        PRODUCT_NAME: Miisiij
+        INFOPLIST_FILE: Miisiij/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Miisiij/Miisiij.entitlements
+        # The app's only script edits the built Info.plist in Debug builds (see the top of this
+        # file); a sandboxed script may not write it.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        # 2026-12-09: iPhone only. xcodegen's application preset puts "1,2" on the target and wins
+        # over the top-level "1"; build 2 shipped claiming iPad by accident. An app released with
+        # iPad support can never drop it, so iPad waits until its layout has been looked at.
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "4"
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+      configs:
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "DEBUG MIISIIJ_ASSISTANTS"
+        Release:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "MIISIIJ_ASSISTANTS"
+    postBuildScripts:
+      - name: "Debug: allow local networking"
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - "$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)"
+        outputFiles:
+          - "$(DERIVED_FILE_DIR)/ats-local-networking.stamp"
+        script: |
+          # Debug builds only: let URLSession reach the development server on 127.0.0.1.
+          # Release builds keep the default App Transport Security (HTTPS only).
+          if [ "$CONFIGURATION" = "Debug" ]; then
+            PLIST="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+            /usr/libexec/PlistBuddy -c "Delete :NSAppTransportSecurity" "$PLIST" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$PLIST" || exit 1
+          fi
+          touch "$DERIVED_FILE_DIR/ats-local-networking.stamp"
+    scheme:
+      testTargets:
+        - MiisiijTests
+        - MiisiijUITests
+      gatherCoverageData: false
+
+  MiisiijTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: MiisiijTests
+    dependencies:
+      - target: Miisiij
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.themildlyusefulcompany.miisiij.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Miisiij.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Miisiij"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+      configs:
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "DEBUG MIISIIJ_ASSISTANTS"
+
+  MiisiijUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: MiisiijUITests
+    dependencies:
+      - target: Miisiij
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.themildlyusefulcompany.miisiij.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Miisiij

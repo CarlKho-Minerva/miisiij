@@ -1,0 +1,33 @@
+# Try Miisiij on one computer, with no domain name and nothing reachable
+# from outside it. Caddy makes its own certificate for localhost, so the
+# browser warns once; nobody else can connect. Not for real use.
+#   docker compose -f deploy/docker-compose.local.yml up -d --build
+#   open https://localhost:8443/
+#   docker compose -f deploy/docker-compose.local.yml down -v   # removes the data too
+# The door for the first account is open (one account), exactly as in the
+# real guide. Calls between two browsers on this computer may work; calls
+# from other devices will not.
+name: miisiij-local
+services:
+  miisiij:
+    build:
+      context: ..
+    environment:
+      MIISIIJ_PUBLIC_HOST: localhost:8443
+      MIISIIJ_SITE_ADDRESS: localhost:8443
+      MIISIIJ_CADDY_TLS: tls internal
+      MIISIIJ_NODE_IP: 127.0.0.1
+      # Every request reaches the server through Docker's port forwarding,
+      # so no visitor address can be read; count them all as this computer.
+      MIISIIJ_TRUST_PROXY: "0"
+      MIISIIJ_DATA_DIR: /data
+      MIISIIJ_OPEN_SIGNUP: ${MIISIIJ_OPEN_SIGNUP:-1}
+      MIISIIJ_OPEN_SIGNUP_MAX_ACCOUNTS: ${MIISIIJ_OPEN_SIGNUP_MAX_ACCOUNTS:-1}
+    ports:
+      - "127.0.0.1:8443:8443"
+      - "127.0.0.1:7881:7881"
+      - "127.0.0.1:7882:7882/udp"
+    volumes:
+      - miisiij-local-data:/data
+volumes:
+  miisiij-local-data:

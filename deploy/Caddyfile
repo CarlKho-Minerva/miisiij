@@ -1,0 +1,42 @@
+# Inside the container. On a plain server MIISIIJ_SITE_ADDRESS is the
+# domain name and Caddy obtains the certificate itself. Without it, Caddy
+# listens on plain HTTP port 8080 for a hosting platform's router that ends
+# TLS in front of the container.
+{
+	admin off
+	# A platform router in front of the container connects from a private
+	# address and puts the visitor's address in X-Forwarded-For. Trust that
+	# header only from private and loopback addresses (Caddy's
+	# private_ranges), so Caddy keeps it and appends the router; the server
+	# then takes the right-most address that is not one of ours.
+	# MIISIIJ_TRUSTED_PROXIES adds ranges (space separated) when the router
+	# sits outside the private ranges.
+	servers {
+		trusted_proxies static private_ranges {$MIISIIJ_TRUSTED_PROXIES}
+	}
+	{$MIISIIJ_CADDY_GLOBAL}
+}
+
+{$MIISIIJ_SITE_ADDRESS::8080} {
+	# Empty in production. The isolated test lab and the single-computer
+	# trial set "tls internal", so their private host names get a
+	# certificate from Caddy's own authority.
+	{$MIISIIJ_CADDY_TLS}
+
+	# Lets iOS open invitation links (https://<host>/i/...) directly in the
+	# Miisiij app when it is installed. Apple fetches this file itself.
+	@aasa path /.well-known/apple-app-site-association
+	header @aasa Content-Type application/json
+	respond @aasa `{"applinks":{"details":[{"appIDs":["{$MIISIIJ_IOS_APP_ID:S35G9CF8LF.com.themildlyusefulcompany.miisiij}"],"components":[{"/":"/i/*","comment":"invitation links"}]}]}}` 200
+
+	# LiveKit signalling (a WebSocket) shares the app's public address.
+	@rtc path /rtc /rtc/*
+	reverse_proxy @rtc 127.0.0.1:7880
+
+	reverse_proxy 127.0.0.1:7480 {
+		flush_interval -1
+	}
+	request_body {
+		max_size 110MB
+	}
+}

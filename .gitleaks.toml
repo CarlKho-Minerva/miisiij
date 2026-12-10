@@ -1,0 +1,12 @@
+# Secret scanning (gitleaks). Default rules, plus one exception: lock files
+# list package names and checksums, which the generic key rule mistakes for
+# secrets (for example the crate name "libcrux-secrets").
+[extend]
+useDefault = true
+
+[allowlist]
+description = "generated lock files"
+paths = [
+  '''(^|/)Cargo\.lock$''',
+  '''(^|/)package-lock\.json$''',
+]

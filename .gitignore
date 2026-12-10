@@ -1,0 +1,27 @@
+/target/
+/target-*/
+**/build/
+**/DerivedData/
+**/node_modules/
+**/dist/
+**/.DS_Store
+*.xcuserstate
+/data/
+*.p8
+.env
+secrets.env
+/.dev-data-*/
+clients/ios/MiisiijCore/MiisiijFFI.xcframework/
+clients/web/src/core/pkg/
+clients/web/test-results/
+clients/web/playwright-report/
+*.tar.age
+*.key
+tests/netem/results-run.log
+clients/ios/build*/
+**/target/
+**/xcuserdata/
+
+# local design reference pictures; not part of the repository
+design/reference/
+

@@ -1,0 +1,19 @@
+[package]
+name = "miisiij-demo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "An always-on Miisiij account that answers messages, so someone with one device has somebody to talk to."
+
+[[bin]]
+name = "miisiij-demo"
+path = "src/main.rs"
+
+[dependencies]
+miisiij-core = { path = "../core" }
+serde_json.workspace = true
+getrandom = "0.2"
+
+[dev-dependencies]
+miisiij-server = { path = "../server" }
