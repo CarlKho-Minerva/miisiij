@@ -28,8 +28,9 @@ real server, including tests in which the server lies or the network fails;
 calls were measured on simulated bad networks in a lab. Nothing has been
 tested on a physical iPhone's microphone, with push wake-ups, between two
 countries, or on a self-hosted server with a public domain name. The
-details and dates are in TEST_RESULTS.md. The iPhone app was submitted to
-the App Store in December 2026 and may not be listed there yet.
+details and dates are in TEST_RESULTS.md. The iPhone app is on the App
+Store in the United States, South Korea and the Philippines:
+https://apps.apple.com/us/app/miisiij/id6845294234
 
 ## Host your own family server
 

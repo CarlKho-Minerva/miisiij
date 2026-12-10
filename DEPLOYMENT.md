@@ -137,10 +137,10 @@ What your relatives do depends on their device:
   client is served by your server at `https://chat.example.org/`, and it can
   be installed as an app from the browser. Read the web client's limit in
   THREAT_MODEL.md (gap 2) before relying on it.
-- **iPhone:** install Miisiij (it was submitted to the App Store in
-  December 2026; until Apple lists it, build it from `clients/ios`), open
-  it, choose "Open the invitation", and then scan the family code from
-  another person's screen,
+- **iPhone:** install Miisiij from the App Store (it is listed in the
+  United States, South Korea and the Philippines; elsewhere, build it from
+  `clients/ios`), open it, choose "Open the invitation", and then scan the
+  family code from another person's screen,
   paste the invitation link, or type the code with your server's address
   under "Advanced". Tapping a link from your server opens it in Safari, in
   the web client, because the App Store app only opens links from its
